@@ -180,7 +180,8 @@ button.li:active{background:var(--chip)}
   </div>
   <div class="row">
    <div class="info"><b id="ib"></b><span id="is"></span></div>
-   <button class="btn hide" id="brefresh">განახლება</button>
+   <button class="btn hide" id="bedit">რედაქტირება</button>
+   <button class="btn hide" id="brefresh" aria-label="განახლება" style="width:44px;padding:0"><svg class="i" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></button>
    <button class="btn ic" id="undo" aria-label="დაბრუნება"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
    <button class="btn ic" id="bclear" aria-label="გასუფთავება"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
    <button class="btn pri" id="bsave">შენახვა</button>
@@ -251,25 +252,29 @@ let viewer=!TOKEN,pubSt='',pubT=null,lastPull='';
 const u8b64=u=>{let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)};
 const hm=iso=>{const d=new Date(iso);return isNaN(d)?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+(new Date().toDateString()===d.toDateString()?'':' '+dfmt(iso.slice(0,10)))};
 function touched(){S.updated=new Date().toISOString();if(!viewer)queuePub()}
-async function pull(){
+async function getText(path){
  const H={Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'};if(TOKEN)H.Authorization='Bearer '+TOKEN;
- let txt=null;
- try{const r=await fetch(`https://api.github.com/repos/${GH}/contents/${SP}?ref=main&t=${Date.now()}`,{headers:H,cache:'no-store'});if(r.status===404)return null;if(r.ok)txt=await r.text()}catch(e){}
- if(txt===null){try{const r=await fetch(SP,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw 0;txt=await r.text()}catch(e){throw 'net'}}
- const raw=b64(txt.trim().replace(/\+/g,'-').replace(/\//g,'_'));
- return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},CK,raw.slice(12))))}
+ try{const r=await fetch(`https://api.github.com/repos/${GH}/contents/${path}?ref=main&t=${Date.now()}`,{headers:H,cache:'no-store'});if(r.status===404)return null;if(r.ok)return await r.text()}catch(e){}
+ try{const r=await fetch(path,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw 0;return await r.text()}catch(e){throw 'net'}}
+async function encCK(obj){const iv=crypto.getRandomValues(new Uint8Array(12));const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},CK,new TextEncoder().encode(JSON.stringify(obj))));const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);return u8b64(all)}
+async function decCK(txt){const raw=b64(txt.trim());return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},CK,raw.slice(12))))}
+async function pull(){const t=await getText(SP);return t===null?null:decCK(t)}
+async function putText(path,text,msg){for(let k=0;k<2;k++){let sha;const g=await gh('GET',`contents/${path}?ref=main&t=${Date.now()}`);if(g.status===401)throw 'auth';if(g.ok)sha=(await g.json()).sha;
+  const r=await gh('PUT',`contents/${path}`,{message:msg,content:btoa(text),branch:'main',...(sha?{sha}:{})});
+  if(r.ok)return true;if(r.status===401)throw 'auth';if(r.status===403||r.status===404)throw 'perm'}
+ throw 'conf'}
+// password lock for the token
+const EKP='projects/'+fid+'.ek';
+async function pwKey(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function lockToken(pw,tok){const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));const k=await pwKey(pw,salt);const c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},k,new TextEncoder().encode(tok)));return encCK({s:u8b64(salt),i:u8b64(iv),c:u8b64(c)})}
+async function unlockToken(pw,txt){const o=await decCK(txt);const k=await pwKey(pw,b64(o.s));return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64(o.i)},k,b64(o.c)))}
 async function gh(method,path,body){return fetch(`https://api.github.com/repos/${GH}/${path}`,{method,cache:'no-store',headers:{Authorization:'Bearer '+TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined})}
 function queuePub(){clearTimeout(pubT);pubSt='wait';setSub();pubT=setTimeout(publish,1200)}
 async function publish(){if(!TOKEN)return false;pubSt='busy';setSub();
- try{const iv=crypto.getRandomValues(new Uint8Array(12));const data=new TextEncoder().encode(JSON.stringify({v:1,updated:S.updated||new Date().toISOString(),recs:S.recs,tag:S.tag}));
-  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},CK,data));const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);
-  const content=btoa(u8b64(all));
-  for(let k=0;k<2;k++){let sha;const g=await gh('GET',`contents/${SP}?ref=main&t=${Date.now()}`);if(g.status===401)throw 'auth';if(g.ok)sha=(await g.json()).sha;
-   const r=await gh('PUT',`contents/${SP}`,{message:'Progress update',content,branch:'main',...(sha?{sha}:{})});
-   if(r.ok){pubSt='ok:'+new Date().toISOString();S.synced=true;persist();setSub();return true}
-   if(r.status===401)throw 'auth';if(r.status===403||r.status===404)throw 'perm'}
-  throw 'conf'}catch(e){pubSt='err:'+(typeof e==='string'?e:'net');setSub();
-  if(pubSt==='err:auth')toast('ტოკენი არასწორია ან ვადა გაუვიდა – ⋯ → გამოქვეყნება');else if(pubSt==='err:perm')toast('ტოკენს ჩაწერის უფლება არ აქვს');return false}}
+ try{const text=await encCK({v:1,updated:S.updated||new Date().toISOString(),recs:S.recs,tag:S.tag});await putText(SP,text,'Progress update');
+  pubSt='ok:'+new Date().toISOString();S.synced=true;persist();setSub();return true}
+ catch(e){pubSt='err:'+(typeof e==='string'?e:'net');setSub();
+  if(pubSt==='err:auth'||pubSt==='err:perm'){toast('ჩაწერის უფლება აღარ მუშაობს – ⋯ → პაროლის შეცვლა / ახალი ტოკენი')}return false}}
 async function syncPull(silent){
  try{const pb=await pull();lastPull=new Date().toISOString();
   if(viewer){if(pb){S={recs:pb.recs||[],tag:pb.tag||{},updated:pb.updated||''};sortRecs();if(asOf&&!recById(asOf))asOf=null}else{S={recs:[],tag:{}}}paint();return}
@@ -285,16 +290,30 @@ function setSub(){const sub=$('sub');if(!sub)return;
  if(viewer)t='ნახვა · '+(S.updated?'განახლდა '+hm(S.updated):t);
  else if(pubSt==='wait'||pubSt==='busy')t+=' · ქვეყნდება…';else if(pubSt.startsWith('ok:'))t+=' · გამოქვეყნდა '+hm(pubSt.slice(3));else if(pubSt.startsWith('err'))t+=' · ვერ გამოქვეყნდა';
  sub.textContent=t;sub.className=pubSt.startsWith('err')&&!viewer?'on':''}
-function tokenDlg(){
- $('dlg').innerHTML=`<div class="card"><div class="hd"><b>გამოქვეყნება</b>ამ მოწყობილობიდან შენახული ჩანაწერები გამოქვეყნდება საიტზე და ბმულის მქონე ყველა ნახავს (მხოლოდ ნახვა). საჭიროა GitHub ტოკენი.</div><div class="form" style="font-size:13.5px;color:var(--mute);line-height:1.5">1. გახსენით <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → ახალი ტოკენი</a><br>2. Repository access: <b>Only select repositories → facade-progress</b><br>3. Permissions → Contents: <b>Read and write</b><br>4. Generate და ჩასვით აქ:<label for="tk">ტოკენი</label><input id="tk" type="password" autocomplete="off" spellcheck="false" style="width:100%;font:inherit;font-size:16px;padding:12px;border:0;border-radius:10px;background:var(--chip);min-height:48px" placeholder="github_pat_…"></div><button class="ab" id="tok" style="font-weight:600">ჩართვა</button></div><button class="cancel" id="dno">გაუქმება</button>`;
+const inp=(id,ph,type='password')=>`<input id="${id}" type="${type}" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="${ph}" style="width:100%;font:inherit;font-size:16px;padding:12px;border:0;border-radius:10px;background:var(--chip);min-height:48px;margin-bottom:8px">`;
+async function enableEdit(tok){const wasViewer=viewer;TOKEN=tok;try{localStorage.setItem(TKK,tok)}catch(e){}viewer=false;if(wasViewer){load();sortRecs()}paint();await syncPull(true)}
+async function tokenDlg(){
+ let ek;try{ek=await getText(EKP)}catch(e){toast('შეამოწმეთ ინტერნეტი');return}
+ if(ek){ // password only
+  $('dlg').innerHTML=`<div class="card"><div class="hd"><b>რედაქტირება</b>შეიყვანეთ პაროლი</div><form class="form" id="pf" onsubmit="return false">${inp('pw','პაროლი')}</form><button class="ab" id="pok" style="font-weight:600">ჩართვა</button></div><button class="cancel" id="dno">გაუქმება</button>`;
+  openDlg();$('dno').onclick=closeDlg;setTimeout(()=>$('pw').focus(),250);
+  const go=async()=>{const pw=$('pw').value;if(!pw)return;$('pok').disabled=true;$('pok').textContent='მოწმდება…';
+   try{const tok=await unlockToken(pw,ek);closeDlg();await enableEdit(tok);toast('რედაქტირება ჩართულია')}catch(e){$('pok').disabled=false;$('pok').textContent='ჩართვა';$('pw').value='';toast('პაროლი არასწორია')}};
+  $('pok').onclick=go;$('pw').onkeydown=e=>{if(e.key==='Enter')go()};return}
+ setupDlg(false)}
+function setupDlg(change){
+ $('dlg').innerHTML=`<div class="card"><div class="hd"><b>${change?'პაროლის შეცვლა':'რედაქტირების დაყენება (ერთხელ)'}</b>${change?'ახალი პაროლი ყველა მოწყობილობაზე იმოქმედებს.':'მოიფიქრეთ პაროლი და ერთხელ ჩასვით GitHub ტოკენი. შემდეგ ნებისმიერ მოწყობილობაზე საკმარისია პაროლი.'}</div>
+ <form class="form" onsubmit="return false" style="font-size:13.5px;color:var(--mute);line-height:1.5">${inp('pw','ახალი პაროლი')}${inp('pw2','გაიმეორეთ პაროლი')}
+ ${change?'':`<div style="margin:6px 0 8px">1. <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → ახალი ტოკენი</a><br>2. Expiration: <b>No expiration</b> (ან 1 წელი)<br>3. Repository access: <b>Only select repositories → facade-progress</b><br>4. Permissions → Contents: <b>Read and write</b><br>5. Generate token → ჩასვით:</div>${inp('tk','github_pat_…')}`}</form>
+ <button class="ab" id="sok" style="font-weight:600">შენახვა</button></div><button class="cancel" id="dno">გაუქმება</button>`;
  openDlg();$('dno').onclick=closeDlg;
- $('tok').onclick=async()=>{const t=$('tk').value.trim();if(t.length<20){toast('ჩასვით ტოკენი');return}
-  $('tok').disabled=true;$('tok').textContent='მოწმდება…';
-  try{const r=await fetch(`https://api.github.com/repos/${GH}`,{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'}});if(!r.ok)throw 0}catch(e){$('tok').disabled=false;$('tok').textContent='ჩართვა';toast('ტოკენი არ მუშაობს');return}
-  const wasViewer=viewer;TOKEN=t;try{localStorage.setItem(TKK,t)}catch(e){}viewer=false;closeDlg();
-  if(wasViewer){load();sortRecs()}
-  paint();await syncPull(true);if(pubSt.startsWith('ok'))toast('გამოქვეყნება ჩართულია')}}
-function tokenOff(){ask('გამოქვეყნების გამორთვა','ამ მოწყობილობაზე ტოკენი წაიშლება და პროექტი გაიხსნება მხოლოდ ნახვის რეჟიმში.',[['გამორთვა','red',()=>{try{localStorage.removeItem(TKK)}catch(e){}TOKEN='';viewer=true;draft.clear();editing=null;undoS=[];syncPull(true)}]])}
+ $('sok').onclick=async()=>{const pw=$('pw').value,pw2=$('pw2').value,tok=change?TOKEN:$('tk').value.trim();
+  if(pw.length<6){toast('პაროლი მინიმუმ 6 სიმბოლო');return}if(pw!==pw2){toast('პაროლები არ ემთხვევა');return}if(!change&&tok.length<20){toast('ჩასვით ტოკენი');return}
+  $('sok').disabled=true;$('sok').textContent='ინახება…';const old=TOKEN;TOKEN=tok;
+  try{const r=await fetch(`https://api.github.com/repos/${GH}`,{headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'}});if(!r.ok)throw 'auth';
+   await putText(EKP,await lockToken(pw,tok),'Editor access');closeDlg();await enableEdit(tok);toast(change?'პაროლი შეიცვალა':'რედაქტირება ჩართულია')}
+  catch(e){TOKEN=old;$('sok').disabled=false;$('sok').textContent='შენახვა';toast(e==='auth'?'ტოკენი არ მუშაობს':e==='perm'?'ტოკენს ჩაწერის უფლება არ აქვს (Contents: Read and write)':'ვერ შეინახა – სცადეთ თავიდან')}}}
+function tokenOff(){ask('რედაქტირების დაბლოკვა','ამ მოწყობილობაზე პროექტი გაიხსნება მხოლოდ ნახვის რეჟიმში. ხელახლა ჩასართავად დაგჭირდებათ პაროლი.',[['დაბლოკვა','red',()=>{try{localStorage.removeItem(TKK)}catch(e){}TOKEN='';viewer=true;draft.clear();editing=null;undoS=[];syncPull(true)}]])}
 
 // ================= svg
 const svg=$('svg'),NS='http://www.w3.org/2000/svg';
@@ -332,7 +351,7 @@ function paint(){
  else{$('ib').textContent='მონიშნეთ შესრულებული ფილები';$('is').textContent=mode==='sel'?'შეეხეთ ან გაავლეთ ჩარჩო':'გადაადგილების რეჟიმი'}
  $('bclear').setAttribute('aria-label',asOf?'დახურვა':editing?'გაუქმება':'გასუფთავება');$('bclear').title=$('bclear').getAttribute('aria-label');
  $('bclear').disabled=!asOf&&!editing&&!draft.size;
- ['bsave','undo','mode'].forEach(k=>$(k).classList.toggle('hide',viewer));$('bclear').classList.toggle('hide',viewer&&!asOf);$('brefresh').classList.toggle('hide',!viewer);
+ ['bsave','undo','mode'].forEach(k=>$(k).classList.toggle('hide',viewer));$('bclear').classList.toggle('hide',viewer&&!asOf);$('brefresh').classList.toggle('hide',!viewer);$('bedit').classList.toggle('hide',!viewer);
  $('bsave').classList.toggle('hide',!!asOf||viewer);$('bsave').disabled=!editing&&!draft.size;
  $('undo').disabled=!undoS.length||!!asOf;
  renderSheet();persist()}
@@ -424,7 +443,7 @@ function renderSheet(){const R=stats(),b=$('shb');
     <div class="bar"><i style="width:${pd.toFixed(2)}%;background:${CC[c]}"></i><i style="width:${pn.toFixed(2)}%;background:var(--now)"></i></div>
     <div class="s2">შენახული ${Math.round(pd)}%${o.n?` · ახლა მონიშნული ${fmt(o.n)} მ²`:''} · დარჩა ${fmt(o.s-o.d-o.n)} მ²</div></div>`}
    h+='</div>'});
-  h+=`<div class="foot">${viewer?'ნახვის რეჟიმი – ნაჩვენებია ბოლო გამოქვეყნებული მდგომარეობა.':'ნარინჯისფერი – ახლა მონიშნული (ჯერ არ არის შენახული). შენახული ჩანაწერები '+(TOKEN?'ავტომატურად ქვეყნდება საიტზე.':'ინახება მხოლოდ ამ მოწყობილობაზე – ⋯ → გამოქვეყნების ჩართვა.')}</div>`;
+  h+=`<div class="foot">${viewer?'ნახვის რეჟიმი – ნაჩვენებია ბოლო გამოქვეყნებული მდგომარეობა.':'ნარინჯისფერი – ახლა მონიშნული (ჯერ არ არის შენახული). შენახული ჩანაწერები '+(TOKEN?'ავტომატურად ქვეყნდება საიტზე.':'ინახება მხოლოდ ამ მოწყობილობაზე.')}</div>`;
   b.innerHTML=h}
  else{let h='';
   if(!S.recs.length)h+='<div class="grp"><div class="empty">ჯერ არცერთი ჩანაწერი არ არის. მონიშნეთ ფილები და დააჭირეთ „შენახვა“.</div></div>';
@@ -465,7 +484,7 @@ function closeDlg(){$('dlgw').classList.remove('on')}
 $('dlgw').addEventListener('pointerdown',e=>{if(e.target===$('dlgw'))closeDlg()});
 function ask(title,text,acts){$('dlg').innerHTML=`<div class="card">${title||text?`<div class="hd">${title?`<b>${esc(title)}</b>`:''}${esc(text||'')}</div>`:''}${acts.map((a,i)=>`<button class="ab ${a[1]}" data-i="${i}">${esc(a[0])}</button>`).join('')}</div><button class="cancel" id="dno">გაუქმება</button>`;
  openDlg();$('dno').onclick=closeDlg;$('dlg').querySelectorAll('.ab').forEach(b=>b.onclick=()=>{closeDlg();acts[+b.dataset.i][2]()})}
-$('bmenu').onclick=()=>ask('',C.title,viewer?[['განახლება','',()=>syncPull(false)],['ფაილის შენახვა','',saveFile],['PDF ექსპორტი','',exportPdf],['ჩანაწერები','',()=>openSheet('rec')],['რედაქტირების ჩართვა','',tokenDlg]]:[['ფაილის შენახვა','',saveFile],['ფაილის გახსნა','',()=>$('fin').click()],['PDF ექსპორტი','',exportPdf],['ჩანაწერები','',()=>openSheet('rec')],TOKEN?['ახლავე გამოქვეყნება','',async()=>{if(!S.updated)S.updated=new Date().toISOString();if(await publish())toast('გამოქვეყნდა')}]:['გამოქვეყნების ჩართვა','',tokenDlg],...(TOKEN?[['გამოქვეყნების გამორთვა','red',tokenOff]]:[])]);
+$('bmenu').onclick=()=>ask('',C.title,viewer?[['რედაქტირება (პაროლი)','',tokenDlg],['განახლება','',()=>syncPull(false)],['ფაილის შენახვა','',saveFile],['PDF ექსპორტი','',exportPdf],['ჩანაწერები','',()=>openSheet('rec')]]:[['ფაილის შენახვა','',saveFile],['ფაილის გახსნა','',()=>$('fin').click()],['PDF ექსპორტი','',exportPdf],['ჩანაწერები','',()=>openSheet('rec')],['ახლავე გამოქვეყნება','',async()=>{if(!S.updated)S.updated=new Date().toISOString();if(await publish())toast('გამოქვეყნდა')}],['პაროლის შეცვლა','',()=>setupDlg(true)],['რედაქტირების დაბლოკვა','red',tokenOff]]);
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.style.bottom=(innerHeight-$('dock').getBoundingClientRect().top+10)+'px';el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
 
 // ================= files
@@ -505,7 +524,7 @@ function exportPdf(){
 function layout(){const nb=document.querySelector('.nav').getBoundingClientRect();$('legend').style.top=(nb.bottom+8)+'px';$('fl').style.top=(nb.bottom+8)+'px'}
 if(viewer){S={recs:[],tag:{}};draft.clear();editing=null}
 layout();paint();syncPull(true);
-$('brefresh').onclick=()=>syncPull(false);
+$('brefresh').onclick=()=>syncPull(false);$('bedit').onclick=tokenDlg;
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncPull(true)});
 setInterval(()=>{if(document.visibilityState==='visible'&&viewer)syncPull(true)},120000);
 requestAnimationFrame(()=>{fitAll();if(isDesk())setTab('sum')});
