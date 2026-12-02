@@ -197,16 +197,25 @@ pre{background:var(--grp);border-radius:12px;padding:14px 16px;margin:0;font:inh
 const $=id=>document.getElementById(id);
 if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!window.__rl){window.__rl=1;location.reload()}})}
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const pid=new URLSearchParams(location.search).get('p');
-let LIST=[];try{LIST=await (await fetch('projects/index.json')).json()}catch(e){}
-const proj=LIST.find(x=>x.id===pid);
-// ---- project list
-if(!proj){
+addEventListener('hashchange',()=>location.reload());
+const MINE='fp-mine';let mine=[];try{mine=JSON.parse(localStorage.getItem(MINE)||'[]')}catch(e){}
+const hv=location.hash.slice(1),[fid,kstr]=hv.split('.');
+const b64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const fail=(h,t)=>{$('home').classList.remove('hide');$('home').innerHTML=`<h1>${h}</h1><p>${t}</p>`+($('plist')?'':'')};
+// ---- home: only projects opened on this device
+if(!fid||!kstr||!/^[a-f0-9]{8,40}$/.test(fid)){
  $('home').classList.remove('hide');document.title='ფასადის სამუშაოები';
- $('plist').innerHTML=LIST.map(p=>`<a href="?p=${encodeURIComponent(p.id)}"><span class="n"><b>${esc(p.title)}</b><span>${esc(p.sub||'')}</span></span><span class="tag" data-k="${esc(p.id)}"></span><i>›</i></a>`).join('')||'<div class="li">პროექტები ვერ ჩაიტვირთა. შეამოწმეთ ინტერნეტი.</div>';
- LIST.forEach(p=>{let n=0;try{n=Object.keys((JSON.parse(localStorage.getItem(p.key)||'{}').done)||{}).length}catch(e){}const el=$('plist').querySelector(`[data-k="${CSS.escape(p.id)}"]`);if(el){if(n)el.textContent=n+' მონიშნული';else el.remove()}});
+ if(!mine.length){$('home').querySelector('p').textContent='გახსენით პროექტის ბმული, რომელიც მიიღეთ.';$('plist').remove();return}
+ $('plist').innerHTML=mine.map(p=>`<a href="./#${esc(p.f)}.${esc(p.k)}"><span class="n"><b>${esc(p.title)}</b><span>${esc(p.sub||'')}</span></span><span class="tag" data-k="${esc(p.key)}"></span><i>›</i></a>`).join('');
+ mine.forEach(p=>{let n=0;try{n=Object.keys((JSON.parse(localStorage.getItem(p.key)||'{}').done)||{}).length}catch(e){}const el=$('plist').querySelector(`[data-k="${CSS.escape(p.key)}"]`);if(el){if(n)el.textContent=n+' მონიშნული';else el.remove()}});
  return}
-let P;try{P=await (await fetch('projects/'+pid+'.json')).json()}catch(e){document.body.innerHTML='<div class="home"><h1>ვერ ჩაიტვირთა</h1><p>შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.</p><div class="grp"><a href="./">‹ პროექტები</a></div></div>';return}
+let P;
+try{const r=await fetch('projects/'+fid+'.bin');if(!r.ok)throw 'net';const raw=b64((await r.text()).trim());
+ const key=await crypto.subtle.importKey('raw',b64(kstr),'AES-GCM',false,['decrypt']);
+ P=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))))}
+catch(e){fail(e==='net'?'ვერ ჩაიტვირთა':'ბმული არასწორია',e==='net'?'შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.':'შეამოწმეთ, რომ ბმული სრულად დააკოპირეთ.');return}
+const pid=P.id;
+{const it={f:fid,k:kstr,title:P.cfg.title,sub:P.cfg.sub||'',key:P.cfg.key};mine=mine.filter(x=>x.key!==it.key);mine.push(it);try{localStorage.setItem(MINE,JSON.stringify(mine))}catch(e){}}
 $('app').classList.remove('hide');
 const C=P.cfg,D={els:P.els,parts:P.parts},BG=P.bg,KEY=C.key;
 document.title=C.title;$('ttl').textContent=C.title;$('sub').textContent=C.sub||'';
