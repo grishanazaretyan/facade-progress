@@ -29,7 +29,8 @@ svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stro
 .sheetbg{fill:#fff}
 .bgp{stroke:var(--bgl);stroke-width:.5;fill:none;vector-effect:non-scaling-stroke}
 .pt{font:600 40px -apple-system,"Noto Sans Georgian",sans-serif;fill:#4a4f57}
-.el polygon{fill:var(--c);fill-opacity:.13;stroke:var(--c);stroke-opacity:.95;stroke-width:.9;vector-effect:non-scaling-stroke}
+.el polygon{fill:var(--c);fill-opacity:.12;stroke:var(--c);stroke-opacity:.5;stroke-width:.7;vector-effect:non-scaling-stroke}
+.el.sv polygon{stroke-opacity:.8}
 .el.sv polygon{fill-opacity:.8}
 .el.dr polygon{fill:var(--now);fill-opacity:1;stroke:#9c3600;stroke-width:1.2}
 .el.off{opacity:.18;pointer-events:none}
@@ -179,6 +180,7 @@ button.li:active{background:var(--chip)}
   </div>
   <div class="row">
    <div class="info"><b id="ib"></b><span id="is"></span></div>
+   <button class="btn hide" id="brefresh">განახლება</button>
    <button class="btn ic" id="undo" aria-label="დაბრუნება"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
    <button class="btn ic" id="bclear" aria-label="გასუფთავება"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
    <button class="btn pri" id="bsave">შენახვა</button>
@@ -208,9 +210,9 @@ const b64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.ch
 const msg=(h,t)=>{$('msg').classList.remove('hide');$('msg').innerHTML=`<h1>${h}</h1><p>${t}</p><p><a href="./">‹ პროექტები</a></p>`};
 const [fid,kstr]=location.hash.slice(1).split('.');
 if(!fid||!kstr){location.replace('./');return}
-let P;
+let P,CK;
 try{const r=await fetch('projects/'+fid+'.bin');if(!r.ok)throw 'net';const raw=b64((await r.text()).trim());
- const key=await crypto.subtle.importKey('raw',b64(kstr),'AES-GCM',false,['decrypt']);
+ CK=await crypto.subtle.importKey('raw',b64(kstr),'AES-GCM',false,['encrypt','decrypt']);const key=CK;
  P=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))))}
 catch(e){msg(e==='net'?'ვერ ჩაიტვირთა':'ბმული არასწორია',e==='net'?'შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.':'შეამოწმეთ, რომ ბმული სრულად დააკოპირეთ.');return}
 try{let mine=JSON.parse(localStorage.getItem('fp-mine')||'[]');const it={f:fid,k:kstr,title:P.cfg.title,sub:P.cfg.sub||'',key:P.cfg.key};mine=mine.filter(x=>x.key!==it.key);mine.push(it);localStorage.setItem('fp-mine',JSON.stringify(mine))}catch(e){}
@@ -231,7 +233,7 @@ const RC=['#1E6FE0','#1E9E4A','#C2185B','#00A3A3','#7B3FD1','#D99A00','#6D4C41',
 // state
 let S={recs:[],tag:{}};let draft=new Set(),editing=null,asOf=null,filter='all',mode='sel',undoS=[];
 function load(){
- try{const l=JSON.parse(localStorage.getItem(KEY)||'null');if(l&&l.recs){S={recs:l.recs,tag:l.tag||{}};draft=new Set(l.draft||[]);editing=l.editing||null;if(editing&&!S.recs.find(r=>r.id===editing))editing=null;return}}catch(e){}
+ try{const l=JSON.parse(localStorage.getItem(KEY)||'null');if(l&&l.recs){S={recs:l.recs,tag:l.tag||{},updated:l.updated||'',synced:!!l.synced};draft=new Set(l.draft||[]);editing=l.editing||null;if(editing&&!S.recs.find(r=>r.id===editing))editing=null;return}}catch(e){}
  // migrate old monthly marks
  try{const o=JSON.parse(localStorage.getItem(C.key)||'null');if(o&&o.done){const by={};for(const[k,m]of Object.entries(o.done)){const id=k.replace(/^L1:/,'');if(!byId[id])continue;(by[m]=by[m]||[]).push(id)}
   const t=today();for(const m of Object.keys(by).sort()){const last=new Date(+m.slice(0,4),+m.slice(5,7),0);let d=m+'-'+String(last.getDate()).padStart(2,'0');if(d>t)d=t;const r={id:'r'+m.replace('-',''),date:d};S.recs.push(r);by[m].forEach(i=>S.tag[i]=r.id)}}}catch(e){}
@@ -240,7 +242,59 @@ load();
 const sortRecs=()=>S.recs.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);sortRecs();
 const recById=id=>S.recs.find(r=>r.id===id);
 const recIdx=id=>S.recs.findIndex(r=>r.id===id);
-let saveT;function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({v:1,recs:S.recs,tag:S.tag,draft:[...draft],editing}))}catch(e){toast('ვერ შეინახა მოწყობილობაზე – შეინახეთ ფაილი')}},150)}
+let saveT;function persist(){if(typeof viewer!=='undefined'&&viewer)return;clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({v:1,recs:S.recs,tag:S.tag,updated:S.updated||'',synced:!!S.synced,draft:[...draft],editing}))}catch(e){toast('ვერ შეინახა მოწყობილობაზე – შეინახეთ ფაილი')}},150)}
+
+// ================= publishing (GitHub)
+const GH='grishanazaretyan/facade-progress',SP='projects/'+fid+'.state',TKK='fp-gh-token';
+let TOKEN='';try{TOKEN=localStorage.getItem(TKK)||''}catch(e){}
+let viewer=!TOKEN,pubSt='',pubT=null,lastPull='';
+const u8b64=u=>{let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)};
+const hm=iso=>{const d=new Date(iso);return isNaN(d)?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')+(new Date().toDateString()===d.toDateString()?'':' '+dfmt(iso.slice(0,10)))};
+function touched(){S.updated=new Date().toISOString();if(!viewer)queuePub()}
+async function pull(){
+ const H={Accept:'application/vnd.github.raw','X-GitHub-Api-Version':'2022-11-28'};if(TOKEN)H.Authorization='Bearer '+TOKEN;
+ let txt=null;
+ try{const r=await fetch(`https://api.github.com/repos/${GH}/contents/${SP}?ref=main&t=${Date.now()}`,{headers:H,cache:'no-store'});if(r.status===404)return null;if(r.ok)txt=await r.text()}catch(e){}
+ if(txt===null){try{const r=await fetch(SP,{cache:'no-store'});if(r.status===404)return null;if(!r.ok)throw 0;txt=await r.text()}catch(e){throw 'net'}}
+ const raw=b64(txt.trim().replace(/\+/g,'-').replace(/\//g,'_'));
+ return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},CK,raw.slice(12))))}
+async function gh(method,path,body){return fetch(`https://api.github.com/repos/${GH}/${path}`,{method,cache:'no-store',headers:{Authorization:'Bearer '+TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},body:body?JSON.stringify(body):undefined})}
+function queuePub(){clearTimeout(pubT);pubSt='wait';setSub();pubT=setTimeout(publish,1200)}
+async function publish(){if(!TOKEN)return false;pubSt='busy';setSub();
+ try{const iv=crypto.getRandomValues(new Uint8Array(12));const data=new TextEncoder().encode(JSON.stringify({v:1,updated:S.updated||new Date().toISOString(),recs:S.recs,tag:S.tag}));
+  const ct=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},CK,data));const all=new Uint8Array(12+ct.length);all.set(iv);all.set(ct,12);
+  const content=btoa(u8b64(all));
+  for(let k=0;k<2;k++){let sha;const g=await gh('GET',`contents/${SP}?ref=main&t=${Date.now()}`);if(g.status===401)throw 'auth';if(g.ok)sha=(await g.json()).sha;
+   const r=await gh('PUT',`contents/${SP}`,{message:'Progress update',content,branch:'main',...(sha?{sha}:{})});
+   if(r.ok){pubSt='ok:'+new Date().toISOString();S.synced=true;persist();setSub();return true}
+   if(r.status===401)throw 'auth';if(r.status===403||r.status===404)throw 'perm'}
+  throw 'conf'}catch(e){pubSt='err:'+(typeof e==='string'?e:'net');setSub();
+  if(pubSt==='err:auth')toast('ტოკენი არასწორია ან ვადა გაუვიდა – ⋯ → გამოქვეყნება');else if(pubSt==='err:perm')toast('ტოკენს ჩაწერის უფლება არ აქვს');return false}}
+async function syncPull(silent){
+ try{const pb=await pull();lastPull=new Date().toISOString();
+  if(viewer){if(pb){S={recs:pb.recs||[],tag:pb.tag||{},updated:pb.updated||''};sortRecs();if(asOf&&!recById(asOf))asOf=null}else{S={recs:[],tag:{}}}paint();return}
+  if(pb&&(pb.updated||'')>(S.updated||'')){const loc=S;S={recs:[...(pb.recs||[])],tag:{...(pb.tag||{})},updated:pb.updated,synced:true};
+   let merged=0;if(!loc.synced){for(const r of loc.recs)if(!recById(r.id)){S.recs.push(r);merged++}for(const[i,rid]of Object.entries(loc.tag))if(!S.tag[i]&&recById(rid)&&!(pb.tag||{})[i]&&!(pb.recs||[]).find(x=>x.id===rid))S.tag[i]=rid;if(merged){S.updated=new Date().toISOString();setTimeout(publish,300)}}sortRecs();for(const i of [...draft])if(S.tag[i]&&S.tag[i]!==editing)draft.delete(i);if(editing&&!recById(editing)){editing=null;draft.clear()}if(!merged)pubSt='ok:'+pb.updated;paint();if(merged)toast('ამ მოწყობილობის ჩანაწერები შეერწყა გამოქვეყნებულს');else if(!silent)toast('განახლდა ბოლო გამოქვეყნებული მდგომარეობით')}
+  else if(!pb||(S.updated||'')>(pb.updated||'')){if(S.recs.length||pb){if(!S.updated)S.updated=new Date().toISOString();publish()}}
+  else{pubSt='ok:'+pb.updated;S.synced=true;persist();setSub()}
+ }catch(e){if(viewer){paint();if(!silent)toast('ვერ განახლდა – შეამოწმეთ ინტერნეტი')}}}
+function setSub(){const sub=$('sub');if(!sub)return;
+ if(asOf){sub.textContent='ნახვა '+dfmt(recById(asOf).date)+'-მდე';sub.className='on';return}
+ if(editing){sub.textContent='რედაქტირება: '+dfmt(recById(editing).date);sub.className='on';return}
+ const n=S.recs.length;let t=n?`${n} ჩანაწერი · ბოლო ${dfmt(S.recs[n-1].date)}`:'ჯერ არაფერია შენახული';
+ if(viewer)t='ნახვა · '+(S.updated?'განახლდა '+hm(S.updated):t);
+ else if(pubSt==='wait'||pubSt==='busy')t+=' · ქვეყნდება…';else if(pubSt.startsWith('ok:'))t+=' · გამოქვეყნდა '+hm(pubSt.slice(3));else if(pubSt.startsWith('err'))t+=' · ვერ გამოქვეყნდა';
+ sub.textContent=t;sub.className=pubSt.startsWith('err')&&!viewer?'on':''}
+function tokenDlg(){
+ $('dlg').innerHTML=`<div class="card"><div class="hd"><b>გამოქვეყნება</b>ამ მოწყობილობიდან შენახული ჩანაწერები გამოქვეყნდება საიტზე და ბმულის მქონე ყველა ნახავს (მხოლოდ ნახვა). საჭიროა GitHub ტოკენი.</div><div class="form" style="font-size:13.5px;color:var(--mute);line-height:1.5">1. გახსენით <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub → ახალი ტოკენი</a><br>2. Repository access: <b>Only select repositories → facade-progress</b><br>3. Permissions → Contents: <b>Read and write</b><br>4. Generate და ჩასვით აქ:<label for="tk">ტოკენი</label><input id="tk" type="password" autocomplete="off" spellcheck="false" style="width:100%;font:inherit;font-size:16px;padding:12px;border:0;border-radius:10px;background:var(--chip);min-height:48px" placeholder="github_pat_…"></div><button class="ab" id="tok" style="font-weight:600">ჩართვა</button></div><button class="cancel" id="dno">გაუქმება</button>`;
+ openDlg();$('dno').onclick=closeDlg;
+ $('tok').onclick=async()=>{const t=$('tk').value.trim();if(t.length<20){toast('ჩასვით ტოკენი');return}
+  $('tok').disabled=true;$('tok').textContent='მოწმდება…';
+  try{const r=await fetch(`https://api.github.com/repos/${GH}`,{headers:{Authorization:'Bearer '+t,Accept:'application/vnd.github+json'}});if(!r.ok)throw 0}catch(e){$('tok').disabled=false;$('tok').textContent='ჩართვა';toast('ტოკენი არ მუშაობს');return}
+  const wasViewer=viewer;TOKEN=t;try{localStorage.setItem(TKK,t)}catch(e){}viewer=false;closeDlg();
+  if(wasViewer){load();sortRecs()}
+  paint();await syncPull(true);if(pubSt.startsWith('ok'))toast('გამოქვეყნება ჩართულია')}}
+function tokenOff(){ask('გამოქვეყნების გამორთვა','ამ მოწყობილობაზე ტოკენი წაიშლება და პროექტი გაიხსნება მხოლოდ ნახვის რეჟიმში.',[['გამორთვა','red',()=>{try{localStorage.removeItem(TKK)}catch(e){}TOKEN='';viewer=true;draft.clear();editing=null;undoS=[];syncPull(true)}]])}
 
 // ================= svg
 const svg=$('svg'),NS='http://www.w3.org/2000/svg';
@@ -269,25 +323,25 @@ function paint(){
   g.classList.toggle('dr',dr);g.classList.toggle('sv',sv);
   g.classList.toggle('off',filter!=='all'&&e.t!==filter)}
  // header / dock
- const sub=$('sub');
- if(asOf){sub.textContent='ნახვა '+dfmt(recById(asOf).date)+'-მდე';sub.className='on'}
- else if(editing){sub.textContent='რედაქტირება: '+dfmt(recById(editing).date);sub.className='on'}
- else{const n=S.recs.length;sub.textContent=n?`${n} ჩანაწერი · ბოლო ${dfmt(S.recs[n-1].date)}`:'ჯერ არაფერია შენახული';sub.className=''}
+ setSub();
  const a=[...draft].reduce((s,i)=>s+byId[i].a,0);
  if(asOf){$('ib').textContent='ნახვის რეჟიმი';$('is').textContent='მონიშვნა გამორთულია'}
+ else if(viewer){$('ib').textContent='ნახვის რეჟიმი';$('is').textContent='შეეხეთ ფილას თარიღის სანახავად'}
  else if(editing){$('ib').textContent=`ჩანაწერი ${dfmt(recById(editing).date)}`;$('is').textContent=`${draft.size} ფილა · ${fmt(a)} მ²`}
  else if(draft.size){$('ib').textContent=`ახალი: ${draft.size} ფილა · ${fmt(a)} მ²`;$('is').textContent='შეინახეთ თარიღით'}
  else{$('ib').textContent='მონიშნეთ შესრულებული ფილები';$('is').textContent=mode==='sel'?'შეეხეთ ან გაავლეთ ჩარჩო':'გადაადგილების რეჟიმი'}
  $('bclear').setAttribute('aria-label',asOf?'დახურვა':editing?'გაუქმება':'გასუფთავება');$('bclear').title=$('bclear').getAttribute('aria-label');
  $('bclear').disabled=!asOf&&!editing&&!draft.size;
- $('bsave').classList.toggle('hide',!!asOf);$('bsave').disabled=!editing&&!draft.size;
+ ['bsave','undo','mode'].forEach(k=>$(k).classList.toggle('hide',viewer));$('bclear').classList.toggle('hide',viewer&&!asOf);$('brefresh').classList.toggle('hide',!viewer);
+ $('bsave').classList.toggle('hide',!!asOf||viewer);$('bsave').disabled=!editing&&!draft.size;
  $('undo').disabled=!undoS.length||!!asOf;
  renderSheet();persist()}
 
 // ================= selection
 const selectable=e=>!(filter!=='all'&&e.t!==filter)&&!(S.tag[e.id]&&S.tag[e.id]!==editing);
 function change(add,rem){if(!add.length&&!rem.length)return;add.forEach(i=>draft.add(i));rem.forEach(i=>draft.delete(i));undoS.push({add,rem});if(undoS.length>100)undoS.shift();paint()}
-function tap(id){if(asOf){toast('ნახვის რეჟიმია – დახურეთ რედაქტირებისთვის');return}
+function tap(id){if(viewer){const r=S.tag[id]&&recById(S.tag[id]);const e=byId[id];toast(r&&visibleRec(S.tag[id])?`${CN[e.t]} · ${fmt(e.a)} მ² · შესრულდა ${dfmt(r.date)}`:`${CN[e.t]} · ${fmt(e.a)} მ² · ჯერ არ არის შესრულებული`);return}
+ if(asOf){toast('ნახვის რეჟიმია – დახურეთ რედაქტირებისთვის');return}
  const e=byId[id];if(!e)return;const rid=S.tag[id];
  if(rid&&rid!==editing){toast(`შენახულია ${dfmt(recById(rid).date)}-ში. შესაცვლელად გახსენით ეს ჩანაწერი.`);return}
  if(draft.has(id))change([],[id]);else change([id],[]);
@@ -312,7 +366,7 @@ const fitAll=()=>fitBox(X0,Y0,W0,H0);
 function fitPart(p){const q=P.parts[p].poly,xs=q.map(a=>a[0]),ys=q.map(a=>a[1]);const x=Math.min(...xs),y=Math.min(...ys)-60;fitBox(x-10,y,Math.max(...xs)-x+20,Math.max(...ys)-y+10)}
 const ptrs=new Map();let gs=null;
 svg.addEventListener('pointerdown',e=>{if(e.button===2)return;svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
- if(ptrs.size===1){const panLike=mode==='pan'||e.button===1||spaceDown||!!asOf;gs={t:panLike?'pan':'tap',sx:e.clientX,sy:e.clientY,vb0:{...vb},s:pxScale()};if(panLike)svg.style.cursor='grabbing'}
+ if(ptrs.size===1){const panLike=(mode==='pan'&&!viewer)||e.button===1||spaceDown||!!asOf;gs={t:panLike?'pan':'tap',sx:e.clientX,sy:e.clientY,vb0:{...vb},s:pxScale()};if(panLike)svg.style.cursor='grabbing'}
  else if(ptrs.size===2){boxr.classList.add('hide');const[a,b]=[...ptrs.values()];gs={t:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y),m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},vb0:{...vb},p0:toSvg((a.x+b.x)/2,(a.y+b.y)/2)}}});
 svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!gs)return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
  if(gs.t==='pinch'&&ptrs.size>=2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
@@ -320,7 +374,7 @@ svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!gs)return;ptr
   vb={x:gs.p0.x-(m.x-r.left)*s-(nw-r.width*s)/2,y:gs.p0.y-(m.y-r.top)*s-(gs.vb0.h*k-r.height*s)/2,w:nw,h:gs.vb0.h*k};setVB();return}
  const dx=e.clientX-gs.sx,dy=e.clientY-gs.sy;
  if(gs.t==='pan'){vb={...vb,x:gs.vb0.x-dx*gs.s,y:gs.vb0.y-dy*gs.s};setVB();return}
- if(gs.t==='tap'&&Math.hypot(dx,dy)>8){gs.t='box';gs.p0=toSvg(gs.sx,gs.sy)}
+ if(gs.t==='tap'&&Math.hypot(dx,dy)>8){if(viewer){gs={t:'pan',sx:gs.sx,sy:gs.sy,vb0:{...vb},s:pxScale()};vb={...vb,x:gs.vb0.x-dx*gs.s,y:gs.vb0.y-dy*gs.s};setVB();return}gs.t='box';gs.p0=toSvg(gs.sx,gs.sy)}
  if(gs.t==='box'){const p=toSvg(e.clientX,e.clientY);const r={x:Math.min(gs.p0.x,p.x),y:Math.min(gs.p0.y,p.y),w:Math.abs(p.x-gs.p0.x),h:Math.abs(p.y-gs.p0.y)};gs.r=r;
   const ids=boxIds(r);gs.rm=ids.length>0&&ids.every(i=>draft.has(i));
   boxr.setAttribute('x',r.x);boxr.setAttribute('y',r.y);boxr.setAttribute('width',r.w);boxr.setAttribute('height',r.h);boxr.classList.remove('hide');boxr.classList.toggle('rm',gs.rm)}});
@@ -370,16 +424,16 @@ function renderSheet(){const R=stats(),b=$('shb');
     <div class="bar"><i style="width:${pd.toFixed(2)}%;background:${CC[c]}"></i><i style="width:${pn.toFixed(2)}%;background:var(--now)"></i></div>
     <div class="s2">შენახული ${Math.round(pd)}%${o.n?` · ახლა მონიშნული ${fmt(o.n)} მ²`:''} · დარჩა ${fmt(o.s-o.d-o.n)} მ²</div></div>`}
    h+='</div>'});
-  h+=`<div class="foot">ნარინჯისფერი – ახლა მონიშნული (ჯერ არ არის შენახული). სამუშაო ინახება ამ მოწყობილობაზე; სხვა მოწყობილობაზე გადასატანად: ⋯ → ფაილის შენახვა.</div>`;
+  h+=`<div class="foot">${viewer?'ნახვის რეჟიმი – ნაჩვენებია ბოლო გამოქვეყნებული მდგომარეობა.':'ნარინჯისფერი – ახლა მონიშნული (ჯერ არ არის შენახული). შენახული ჩანაწერები '+(TOKEN?'ავტომატურად ქვეყნდება საიტზე.':'ინახება მხოლოდ ამ მოწყობილობაზე – ⋯ → გამოქვეყნების ჩართვა.')}</div>`;
   b.innerHTML=h}
  else{let h='';
   if(!S.recs.length)h+='<div class="grp"><div class="empty">ჯერ არცერთი ჩანაწერი არ არის. მონიშნეთ ფილები და დააჭირეთ „შენახვა“.</div></div>';
-  else{h+='<div class="gh"><span>შეეხეთ ჩანაწერს ნახვის, რედაქტირების ან წაშლისთვის</span></div><div class="grp">';
+  else{h+=`<div class="gh"><span>${viewer?'შეეხეთ ჩანაწერს ამ თარიღამდე სანახავად':'შეეხეთ ჩანაწერს ნახვის, რედაქტირების ან წაშლისთვის'}</span></div><div class="grp">`;
    [...S.recs].reverse().forEach(r=>{const i=recIdx(r.id);let a=0,n=0;for(const[id,rid]of Object.entries(S.tag))if(rid===r.id&&byId[id]){a+=byId[id].a;n++}
     const parts=PARTS.map(p=>{let s=0;for(const e of ELS)if(e.p===p&&S.tag[e.id]===r.id)s+=e.a;return s?`${esc(C.pshort?C.pshort[p]:p)} ${fmt(s)}`:''}).filter(Boolean).join(' · ');
     h+=`<button class="li" data-r="${r.id}"><span class="dot" style="background:${RC[i%RC.length]}"></span><span class="n"><b>${dfmt(r.date)}</b>${r.id===editing?' <small style="color:var(--acc)">· რედაქტირდება</small>':''}${r.id===asOf?' <small style="color:var(--acc)">· ნახვა</small>':''}</span><span class="v">${fmt(a)} მ²</span><span class="chev">›</span><div class="s2">${n} ფილა${parts?' · '+parts:''}</div></button>`});
    h+='</div>'}
-  h+=`<div class="gh"><span>ფაილი</span></div><div class="grp"><button class="li" id="fsave"><span class="n">ფაილის შენახვა</span><span class="chev">›</span></button><button class="li" id="fopen"><span class="n">ფაილის გახსნა</span><span class="chev">›</span></button><button class="li" id="fpdf"><span class="n">PDF ექსპორტი</span><span class="chev">›</span></button></div>`;
+  h+=`<div class="gh"><span>ფაილი</span></div><div class="grp"><button class="li" id="fsave"><span class="n">ფაილის შენახვა</span><span class="chev">›</span></button><button class="li${viewer?' hide':''}" id="fopen"><span class="n">ფაილის გახსნა</span><span class="chev">›</span></button><button class="li" id="fpdf"><span class="n">PDF ექსპორტი</span><span class="chev">›</span></button></div>`;
   b.innerHTML=h;
   $('fsave').onclick=saveFile;$('fopen').onclick=()=>$('fin').click();$('fpdf').onclick=exportPdf}
 }
@@ -388,13 +442,14 @@ $('shb').addEventListener('click',e=>{const z=e.target.closest('[data-zp]');if(z
 
 // ================= records
 function recMenu(id){const r=recById(id);if(!r)return;
+ if(viewer){ask(dfmt(r.date),'ჩანაწერი',[[asOf===id?'ნახვის დახურვა':'ნახვა ამ თარიღამდე','',()=>{asOf=asOf===id?null:id;if(!isDesk())closeSheet();paint()}]]);return}
  ask(dfmt(r.date),'ჩანაწერი',[
   [asOf===id?'ნახვის დახურვა':'ნახვა ამ თარიღამდე','',()=>{asOf=asOf===id?null:id;if(!isDesk())closeSheet();paint()}],
   ['რედაქტირება','',()=>startEdit(id)],
   ['წაშლა','red',()=>ask(`წაიშალოს ${dfmt(r.date)}?`,'მისი ფილები ისევ თავისუფალი გახდება. ეს ვერ დაბრუნდება.',[['წაშლა','red',()=>delRec(id)]])]])}
 function startEdit(id){const go=()=>{asOf=null;editing=id;draft=new Set(Object.keys(S.tag).filter(k=>S.tag[k]===id));undoS=[];if(!isDesk())closeSheet();paint();toast('შეცვალეთ მონიშვნა და დააჭირეთ „შენახვა“')};
  if(draft.size&&!editing)ask('ახალი მონიშვნა გაუქმდება','რედაქტირების დაწყებამდე შეუნახავი მონიშვნა მოიხსნება.',[['გაგრძელება','red',go]]);else go()}
-function delRec(id){for(const k of Object.keys(S.tag))if(S.tag[k]===id)delete S.tag[k];S.recs=S.recs.filter(r=>r.id!==id);if(editing===id){editing=null;draft.clear()}if(asOf===id)asOf=null;undoS=[];paint();toast('ჩანაწერი წაიშალა')}
+function delRec(id){for(const k of Object.keys(S.tag))if(S.tag[k]===id)delete S.tag[k];S.recs=S.recs.filter(r=>r.id!==id);if(editing===id){editing=null;draft.clear()}if(asOf===id)asOf=null;undoS=[];touched();paint();toast('ჩანაწერი წაიშალა')}
 function saveDlg(){const r=editing?recById(editing):null;const R={};for(const i of draft){const e=byId[i];R[e.p+'|'+e.t]=(R[e.p+'|'+e.t]||0)+e.a}
  let sum='';PARTS.forEach(p=>{const l=CATS.filter(c=>R[p+'|'+c]).map(c=>`${CN[c]} ${fmt(R[p+'|'+c])} მ²`);if(l.length)sum+=`<b>${esc(PF(p))}</b><br>${l.join(' · ')}<br>`});
  const tot=[...draft].reduce((s,i)=>s+byId[i].a,0);
@@ -402,7 +457,7 @@ function saveDlg(){const r=editing?recById(editing):null;const R={};for(const i 
  openDlg();$('dno').onclick=closeDlg;
  $('dok').onclick=()=>{const d=$('dt').value;if(!/^\d{4}-\d\d-\d\d$/.test(d)){toast('აირჩიეთ თარიღი');return}
   let rec=r;if(rec){for(const k of Object.keys(S.tag))if(S.tag[k]===rec.id)delete S.tag[k];rec.date=d}else{rec={id:'r'+Date.now().toString(36),date:d};S.recs.push(rec)}
-  draft.forEach(i=>S.tag[i]=rec.id);sortRecs();draft.clear();editing=null;undoS=[];closeDlg();paint();toast(`შენახულია: ${dfmt(d)} · ${fmt(tot)} მ²`)}}
+  draft.forEach(i=>S.tag[i]=rec.id);sortRecs();draft.clear();editing=null;undoS=[];closeDlg();touched();paint();toast(`შენახულია: ${dfmt(d)} · ${fmt(tot)} მ²`)}}
 
 // ================= dialogs
 function openDlg(){$('dlgw').classList.add('on')}
@@ -410,7 +465,7 @@ function closeDlg(){$('dlgw').classList.remove('on')}
 $('dlgw').addEventListener('pointerdown',e=>{if(e.target===$('dlgw'))closeDlg()});
 function ask(title,text,acts){$('dlg').innerHTML=`<div class="card">${title||text?`<div class="hd">${title?`<b>${esc(title)}</b>`:''}${esc(text||'')}</div>`:''}${acts.map((a,i)=>`<button class="ab ${a[1]}" data-i="${i}">${esc(a[0])}</button>`).join('')}</div><button class="cancel" id="dno">გაუქმება</button>`;
  openDlg();$('dno').onclick=closeDlg;$('dlg').querySelectorAll('.ab').forEach(b=>b.onclick=()=>{closeDlg();acts[+b.dataset.i][2]()})}
-$('bmenu').onclick=()=>ask('',C.title,[['ფაილის შენახვა','',saveFile],['ფაილის გახსნა','',()=>$('fin').click()],['PDF ექსპორტი','',exportPdf],['ჩანაწერები','',()=>openSheet('rec')]]);
+$('bmenu').onclick=()=>ask('',C.title,viewer?[['განახლება','',()=>syncPull(false)],['ფაილის შენახვა','',saveFile],['PDF ექსპორტი','',exportPdf],['ჩანაწერები','',()=>openSheet('rec')],['რედაქტირების ჩართვა','',tokenDlg]]:[['ფაილის შენახვა','',saveFile],['ფაილის გახსნა','',()=>$('fin').click()],['PDF ექსპორტი','',exportPdf],['ჩანაწერები','',()=>openSheet('rec')],TOKEN?['ახლავე გამოქვეყნება','',async()=>{if(!S.updated)S.updated=new Date().toISOString();if(await publish())toast('გამოქვეყნდა')}]:['გამოქვეყნების ჩართვა','',tokenDlg],...(TOKEN?[['გამოქვეყნების გამორთვა','red',tokenOff]]:[])]);
 let tt;function toast(t){const el=$('toast');el.textContent=t;el.style.bottom=(innerHeight-$('dock').getBoundingClientRect().top+10)+'px';el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
 
 // ================= files
@@ -421,7 +476,7 @@ async function saveFile(){const data={app:'facade-progress',project:PID,v:1,save
 $('fin').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text())}catch(_){toast('ფაილი ვერ წაიკითხა');return}
  if(!j||!Array.isArray(j.recs)||typeof j.tag!=='object'){toast('ეს არ არის პროექტის ფაილი');return}
  if(j.project&&j.project!==PID){toast('ეს ფაილი სხვა პროექტისაა');return}
- const n=j.recs.length;ask('ფაილის გახსნა',`ფაილში ${n} ჩანაწერია${j.saved?' ('+dfmt(j.saved.slice(0,10))+')':''}. მიმდინარე სამუშაო ამ მოწყობილობაზე შეიცვლება.`,[['გახსნა','',()=>{S={recs:j.recs,tag:j.tag};sortRecs();draft=new Set((j.draft||[]).filter(i=>byId[i]));editing=null;asOf=null;undoS=[];paint();toast('ფაილი გაიხსნა')}]])};
+ const n=j.recs.length;ask('ფაილის გახსნა',`ფაილში ${n} ჩანაწერია${j.saved?' ('+dfmt(j.saved.slice(0,10))+')':''}. მიმდინარე სამუშაო ამ მოწყობილობაზე შეიცვლება.`,[['გახსნა','',()=>{S={recs:j.recs,tag:j.tag};sortRecs();draft=new Set((j.draft||[]).filter(i=>byId[i]));editing=null;asOf=null;undoS=[];touched();paint();toast('ფაილი გაიხსნა')}]])};
 
 // ================= pdf
 function exportPdf(){
@@ -448,10 +503,14 @@ function exportPdf(){
 
 // ================= init
 function layout(){const nb=document.querySelector('.nav').getBoundingClientRect();$('legend').style.top=(nb.bottom+8)+'px';$('fl').style.top=(nb.bottom+8)+'px'}
-layout();paint();
+if(viewer){S={recs:[],tag:{}};draft.clear();editing=null}
+layout();paint();syncPull(true);
+$('brefresh').onclick=()=>syncPull(false);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncPull(true)});
+setInterval(()=>{if(document.visibilityState==='visible'&&viewer)syncPull(true)},120000);
 requestAnimationFrame(()=>{fitAll();if(isDesk())setTab('sum')});
 addEventListener('resize',()=>{layout();clearTimeout(window.__r);window.__r=setTimeout(fitAll,150)});
-if(!localStorage.getItem('fp-tl-hint')){setTimeout(()=>{toast('შეეხეთ ფილას ან გაავლეთ ჩარჩო მონიშვნისთვის · ორი თითით – გადაადგილება');try{localStorage.setItem('fp-tl-hint','1')}catch(e){}},700)}
+if(!viewer&&!localStorage.getItem('fp-tl-hint')){setTimeout(()=>{toast('შეეხეთ ფილას ან გაავლეთ ჩარჩო მონიშვნისთვის · ორი თითით – გადაადგილება');try{localStorage.setItem('fp-tl-hint','1')}catch(e){}},700)}
 })();
 </script>
 </body>
