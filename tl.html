@@ -261,7 +261,7 @@ async function decCK(txt){const raw=b64(txt.trim());return JSON.parse(new TextDe
 async function pull(){const t=await getText(SP);return t===null?null:decCK(t)}
 async function putText(path,text,msg){for(let k=0;k<2;k++){let sha;const g=await gh('GET',`contents/${path}?ref=main&t=${Date.now()}`);if(g.status===401)throw 'auth';if(g.ok)sha=(await g.json()).sha;
   const r=await gh('PUT',`contents/${path}`,{message:msg,content:btoa(text),branch:'main',...(sha?{sha}:{})});
-  if(r.ok)return true;if(r.status===401)throw 'auth';if(r.status===403||r.status===404)throw 'perm'}
+  if(r.ok)return true;if(r.status===401)throw 'auth';if(r.status===403||r.status===404){let m='';try{m=(await r.json()).message||''}catch(_){}window.__ghmsg=r.status+' '+m;throw 'perm'}}
  throw 'conf'}
 // password lock for the token
 const EKP='projects/'+fid+'.ek';
@@ -312,7 +312,7 @@ function setupDlg(change){
   $('sok').disabled=true;$('sok').textContent='ინახება…';const old=TOKEN;TOKEN=tok;
   try{const r=await fetch(`https://api.github.com/repos/${GH}`,{headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'}});if(!r.ok)throw 'auth';
    await putText(EKP,await lockToken(pw,tok),'Editor access');closeDlg();await enableEdit(tok);toast(change?'პაროლი შეიცვალა':'რედაქტირება ჩართულია')}
-  catch(e){TOKEN=old;$('sok').disabled=false;$('sok').textContent='შენახვა';toast(e==='auth'?'ტოკენი არ მუშაობს':e==='perm'?'ტოკენს ჩაწერის უფლება არ აქვს (Contents: Read and write)':'ვერ შეინახა – სცადეთ თავიდან')}}}
+  catch(e){TOKEN=old;$('sok').disabled=false;$('sok').textContent='შენახვა';toast(e==='auth'?'ტოკენი არ მუშაობს':e==='perm'?'ტოკენს ჩაწერის უფლება არ აქვს (Contents: Read and write) · GitHub: '+(window.__ghmsg||''):'ვერ შეინახა – სცადეთ თავიდან')}}}
 function tokenOff(){ask('რედაქტირების დაბლოკვა','ამ მოწყობილობაზე პროექტი გაიხსნება მხოლოდ ნახვის რეჟიმში. ხელახლა ჩასართავად დაგჭირდებათ პაროლი.',[['დაბლოკვა','red',()=>{try{localStorage.removeItem(TKK)}catch(e){}TOKEN='';viewer=true;draft.clear();editing=null;undoS=[];syncPull(true)}]])}
 
 // ================= svg
