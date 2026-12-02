@@ -225,7 +225,7 @@ let FIRST=false;try{FIRST=!localStorage.getItem(KEY)}catch(e){}
 const CAT={},SHAPE={};for(const[t,[c,s]]of Object.entries(C.types)){CAT[t]=c;SHAPE[t]=s}
 const CATS=C.cats.map(x=>x[0]);const CN={},CS={},CC={};C.cats.forEach(([k,n,s,c])=>{CN[k]=n;CS[k]=s;CC[k]=c});
 const PARTS=C.blocks.flatMap(b=>b[2]);const BN={};C.blocks.forEach(b=>b[2].forEach(p=>BN[p]=b[1]));
-const pname=p=>(C.pnames&&C.pnames[p])||p;
+const pname=p=>(C.pnames&&C.pnames[p])||p;const psh=p=>(C.pshort&&C.pshort[p])||p;
 const fmt=v=>v.toFixed(1).replace('.',',');
 const now=new Date(); const mon=$('mon'); mon.value=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 let layer=C.all?'all':CATS[0],ptype=CATS[0],undoStack=[];
@@ -246,7 +246,7 @@ const ordS={poly:0,dash:1,line:2,win:3,niche:4};
   html+=`<g class="el mk" ${st} data-id="${e.id}">${sh==='win'?`<rect class="v" x="${x-s}" y="${y-s}" width="${2*s}" height="${2*s}" rx="${s}"/>`:`<path class="v" d="M${x} ${y-s}L${x+s} ${y}L${x} ${y+s}L${x-s} ${y}Z"/>`}<circle class="h" cx="${x}" cy="${y}" r="7"/></g>`}
  else html+=`<g class="el ln${sh==='dash'?' dash':''}" ${st} data-id="${e.id}"><polyline class="v" points="${pts}"/><polyline class="h" points="${pts}"/></g>`;
 });
-for(const p of PARTS){const l=C.labels&&C.labels[p];if(l)html+=`<text class="pl" x="${l[0]}" y="${l[1]}">${p}</text>`}
+for(const p of PARTS){const l=C.labels&&C.labels[p];if(l)html+=`<text class="pl" x="${l[0]}" y="${l[1]}">${esc((C.ltext&&C.ltext[p])||p)}</text>`}
 svg.innerHTML=html; setVB();if(C.lfs)svg.style.setProperty('--lfs',C.lfs+'px');
 const G={}; svg.querySelectorAll('.el').forEach(g=>G[g.dataset.id]=g);
 // ---- layers
@@ -283,9 +283,9 @@ function renderNums(){const S=sums(),m=mon.value;const MK=['იანვარ�
  let h=`<tr><th></th><th>ამ თვეში</th><th>სულ / მოცულობა, მ²</th><th></th></tr>`;
  for(const [,bn,ps] of C.blocks){
   h+=`<tr class="bk"><td>${esc(bn)}</td>${cell(ps.reduce((a,p)=>add(a,g(p,c)),Z()))}</tr>`;
-  for(const p of ps)h+=`<tr class="pr" data-p="${p}"><td>${p}</td>${cell(g(p,c))}</tr>`}
+  for(const p of ps)h+=`<tr class="pr" data-p="${p}"><td>${esc(psh(p))}</td>${cell(g(p,c))}</tr>`}
  $('tbl').innerHTML=h;
- let r='';for(const [,bn,ps] of C.blocks){for(const p of ps){r+=`${bn} – ${p} ნაწილი\n`;for(const c of CATS)r+=`${CN[c]} — ${fmt(g(p,c).n)} მ²\n`;r+='\n'}}
+ let r='';for(const [,bn,ps] of C.blocks){for(const p of ps){r+=C.pfull?`${C.pfull[p]||p}\n`:`${bn} – ${p} ნაწილი\n`;for(const c of CATS)r+=`${CN[c]} — ${fmt(g(p,c).n)} მ²\n`;r+='\n'}}
  $('rep').textContent=r+'სულ ამ თვეში\n'+CATS.map(c=>`${CN[c]} — ${fmt(tot(c).n)} მ²`).join('\n');
 }
 $('ptype').innerHTML=C.cats.map(([k,,n])=>`<button data-t="${k}" aria-pressed="${k===ptype}">${esc(n)}</button>`).join('');
@@ -298,15 +298,15 @@ function toast(t){const el=$('toast');el.textContent=t;el.classList.add('on');cl
 function setMany(ids,val){const prev={};ids.forEach(id=>{prev[id]=ST.done[id]||null;if(val)ST.done[id]=val;else delete ST.done[id]});undoStack.push(prev);if(undoStack.length>50)undoStack.shift();paint();queueSave()}
 function tapEl(id){const e=byId[id],m=mon.value,d=ST.done[K(id)];
  if(d&&d!==m){toast(`ჩაწერილია ${d}-ში. შესაცვლელად აირჩიეთ ის თვე.`);return}
- setMany([K(id)],d?null:m);toast(`${e.p} · ${CN[CAT[e.t]]} · ${fmt(e.a)} მ² ${d?'მოიხსნა':'დაემატა'}`)}
+ setMany([K(id)],d?null:m);toast(`${psh(e.p)} · ${CN[CAT[e.t]]} · ${fmt(e.a)} მ² ${d?'მოიხსნა':'დაემატა'}`)}
 $('undo').addEventListener('click',()=>{const u=undoStack.pop();if(!u){toast('გასაუქმებელი არაფერია');return}for(const[k,v]of Object.entries(u)){if(v)ST.done[k]=v;else delete ST.done[k]}paint();queueSave();toast('გაუქმდა')});
 // ---- bulk
 const lname=()=>(LAY.find(x=>x[0]===layer)||['',''])[1];
 function renderBulk(){const b=$('bulk');if(!focusPart||layer==='all'){b.innerHTML='<span style="font-size:12.5px">აირჩიეთ ნაწილი და ტიპი სწრაფი მონიშვნისთვის</span>';return}
- b.innerHTML=`<button id="ball">${focusPart}: ყველას მონიშვნა</button><button id="bclr">ამ თვის გასუფთავება</button>`;
+ b.innerHTML=`<button id="ball">${psh(focusPart)}: ყველას მონიშვნა</button><button id="bclr">ამ თვის გასუფთავება</button>`;
  const ids=D.els.filter(e=>e.p===focusPart&&CAT[e.t]===layer).map(e=>K(e.id));
- $('ball').onclick=()=>ask(`${focusPart}-ში ყველა „${lname()}“ მოინიშნოს დამონტაჟებულად – ${mon.value}?`,()=>setMany(ids.filter(i=>!ST.done[i]),mon.value));
- $('bclr').onclick=()=>ask(`წაიშალოს ${focusPart}-ის „${lname()}“ მონიშვნები (${mon.value})?`,()=>setMany(ids.filter(i=>ST.done[i]===mon.value),null))}
+ $('ball').onclick=()=>ask(`${psh(focusPart)}-ში ყველა „${lname()}“ მოინიშნოს დამონტაჟებულად – ${mon.value}?`,()=>setMany(ids.filter(i=>!ST.done[i]),mon.value));
+ $('bclr').onclick=()=>ask(`წაიშალოს ${psh(focusPart)}-ის „${lname()}“ მონიშვნები (${mon.value})?`,()=>setMany(ids.filter(i=>ST.done[i]===mon.value),null))}
 function ask(t,fn){$('dlgt').textContent=t;$('dlg').classList.add('on');$('dyes').onclick=()=>{$('dlg').classList.remove('on');fn()};$('dno').onclick=()=>$('dlg').classList.remove('on')}
 // ---- pan / zoom / tap
 const pts=new Map();let start=null,moved=false,downId=null;
@@ -339,7 +339,7 @@ $('layers').addEventListener('click',()=>setTimeout(()=>{closeMenus();syncLbl()}
 const PL=['All',...PARTS];
 const stepPart=d=>{const i=PL.indexOf(focusPart||'All');zoomPart(PL[(i+d+PL.length)%PL.length]);syncLbl()};
 $('pprev').onclick=()=>stepPart(-1);$('pnext').onclick=()=>stepPart(1);
-function syncLbl(){$('partlbl').textContent=focusPart||'მთლიანი';renderNums()}
+function syncLbl(){$('partlbl').textContent=focusPart?psh(focusPart):'მთლიანი';renderNums()}
 $('tostats').onclick=()=>$('stats').scrollIntoView({behavior:'smooth'});
 // ---- saving
 function status(t){$('save').textContent=t}
