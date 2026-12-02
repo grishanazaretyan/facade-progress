@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><pre id="o">running…</pre><script>
+(async()=>{const o=document.getElementById('o');const L=[];const log=t=>{L.push(t);o.textContent=L.join('\n')};
+try{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({d:'x'.repeat(90000)})});
+log('POST '+r.status+' loc='+r.headers.get('Location')+' xid='+r.headers.get('X-jsonblob-id'));
+const id=(r.headers.get('Location')||'').split('/').pop()||r.headers.get('X-jsonblob-id');log('id='+id);
+const p=await fetch('https://jsonblob.com/api/jsonBlob/'+id,{method:'PUT',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({d:'updated'})});log('PUT '+p.status);
+const g=await fetch('https://jsonblob.com/api/jsonBlob/'+id,{cache:'no-store',headers:{Accept:'application/json'}});log('GET '+g.status+' '+(await g.text()).slice(0,60));
+log('DONE')}catch(e){log('ERR '+e)}})();
+</script>
