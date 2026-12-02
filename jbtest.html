@@ -1,10 +1,9 @@
 <!doctype html><meta charset="utf-8"><pre id="o">running…</pre><script>
 (async()=>{const o=document.getElementById('o');const L=[];const log=t=>{L.push(t);o.textContent=L.join('\n')};
 const T=async(n,f)=>{try{await f()}catch(e){log(n+' ERR '+e)}};
-const id='fp-'+crypto.randomUUID();
-await T('jb-post-simple',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',body:'{"a":1}'});log('jb-post-simple '+r.status+' loc='+r.headers.get('Location')+' '+(await r.text()).slice(0,60))});
-await T('textdb',async()=>{const big='x'.repeat(90000);const r=await fetch('https://textdb.dev/api/data/'+id,{method:'POST',body:big});log('textdb POST '+r.status+' '+(await r.text()).slice(0,60));
- const g=await fetch('https://textdb.dev/api/data/'+id,{cache:'no-store'});log('textdb GET '+g.status+' len '+(await g.text()).length)});
-await T('kv',async()=>{const r=await fetch('https://keyvalue.immanuel.co/api/KeyVal/GetAppKey',{method:'POST'});log('kv '+r.status+' '+(await r.text()).slice(0,60))});
+await T('httpbin',async()=>{const r=await fetch('https://httpbin.org/post',{method:'POST',body:'{"a":1}',headers:{'Content-Type':'application/json'}});log('httpbin '+r.status)});
+await T('jb-root',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'GET'});log('jb root GET '+r.status)});
+await T('npoint',async()=>{const r=await fetch('https://api.npoint.io/bins',{method:'POST',body:'{"a":1}',headers:{'Content-Type':'application/json'}});log('npoint '+r.status+' '+(await r.text()).slice(0,80))});
+await T('kvdb',async()=>{const r=await fetch('https://kvdb.io',{method:'POST'});log('kvdb '+r.status+' '+(await r.text()).slice(0,80))});
 log('DONE')})();
 </script>
