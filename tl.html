@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ფასადის სამუშაოები</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#E7E9EE">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ფასადი">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Georgian:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;
+--bg:#E7E9EE;--sheet:#ffffff;--ink:#111317;--mute:#6b717b;--chip:#E3E6EB;--sep:rgba(60,60,67,.16);
+--glass:rgba(247,248,250,.9);--acc:#B3480A;--now:#FF6A13;--red:#D7301F;--bgl:#b9bec7;--panel:380px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text",Roboto,"Noto Sans Georgian",sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;-webkit-user-select:none;user-select:none}
+button:disabled{opacity:.35;cursor:default}
+svg.i{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.hide{display:none!important}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);border:.5px solid var(--sep);box-shadow:0 4px 20px rgba(0,0,0,.08)}
+/* stage */
+.stage{position:fixed;left:0;top:0;right:0;bottom:0}
+#svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;background:var(--bg)}
+.sheetbg{fill:#fff}
+.bgp{stroke:var(--bgl);stroke-width:.5;fill:none;vector-effect:non-scaling-stroke}
+.pt{font:600 40px -apple-system,"Noto Sans Georgian",sans-serif;fill:#4a4f57}
+.el polygon{fill:var(--c);fill-opacity:.13;stroke:var(--c);stroke-opacity:.95;stroke-width:.9;vector-effect:non-scaling-stroke}
+.el.sv polygon{fill-opacity:.8}
+.el.dr polygon{fill:var(--now);fill-opacity:1;stroke:#9c3600;stroke-width:1.2}
+.el.off{opacity:.18;pointer-events:none}
+.el.lk polygon{fill-opacity:.45}
+.boxr{fill:rgba(255,106,19,.12);stroke:var(--now);stroke-width:1.5;vector-effect:non-scaling-stroke;stroke-dasharray:6 4}
+.boxr.rm{fill:rgba(215,48,31,.1);stroke:var(--red)}
+/* top bar */
+.nav{position:absolute;left:10px;right:10px;top:max(10px,env(safe-area-inset-top));min-height:56px;border-radius:28px;display:flex;align-items:center;gap:4px;padding:6px 6px 6px 6px;z-index:3}
+.ib{width:44px;height:44px;border-radius:22px;flex:none}
+.ib:active{background:var(--chip)}
+.nav .t{flex:1;min-width:0;padding:0 4px}
+.nav .t b{display:block;font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .t span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nav .t span.on{color:var(--acc);font-weight:600}
+/* right floating */
+.fl{position:absolute;right:10px;display:flex;flex-direction:column;border-radius:16px;overflow:hidden;z-index:2}
+.fl button{width:46px;height:46px}
+.fl button+button{border-top:.5px solid var(--sep)}
+.fl button:active{background:var(--chip)}
+.legend{position:absolute;left:10px;display:flex;gap:10px;align-items:center;padding:6px 12px;border-radius:14px;font-size:12.5px;color:var(--mute);z-index:2}
+.legend i{display:inline-block;width:13px;height:13px;border-radius:3px;vertical-align:-2px;margin-right:4px}
+/* dock */
+.dock{position:absolute;left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));border-radius:24px;padding:8px;z-index:3;display:flex;flex-direction:column;gap:8px}
+.row{display:flex;align-items:center;gap:8px;min-width:0}
+.seg{display:flex;background:var(--chip);border-radius:12px;padding:2px;flex:none}
+.seg button{min-height:38px;padding:0 12px;border-radius:10px;font-size:14px;white-space:nowrap}
+.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.14);font-weight:600}
+.chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:1;min-width:0;padding:1px}
+.chips::-webkit-scrollbar{display:none}
+.chips button{min-height:38px;padding:0 12px;border-radius:19px;background:var(--chip);font-size:14px;white-space:nowrap;flex:none}
+.chips button[aria-pressed=true]{background:var(--ink);color:#fff}
+.dot{width:10px;height:10px;border-radius:50%;flex:none}
+.info{flex:1;min-width:0;padding:0 6px;line-height:1.25}
+.info b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.info span{display:block;font-size:12.5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{min-height:44px;padding:0 16px;border-radius:22px;background:var(--chip);font-weight:500;font-size:15px;white-space:nowrap;flex:none}
+.btn:active{filter:brightness(.94)}
+.btn.pri{background:var(--acc);color:#fff;font-weight:600}
+.btn.red{color:var(--red)}
+.btn.ic{width:44px;padding:0}
+/* sheet */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.28);z-index:8;opacity:0;pointer-events:none;transition:opacity .25s}
+.scrim.on{opacity:1;pointer-events:auto}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:86vh;max-height:86dvh;height:86vh;height:86dvh;background:#F2F3F6;border-radius:18px 18px 0 0;z-index:9;transform:translateY(102%);transition:transform .3s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;box-shadow:0 -6px 30px rgba(0,0,0,.15)}
+.sheet.on{transform:none}
+.sh-h{padding:8px 16px 10px;flex:none;touch-action:none}
+.grab{width:38px;height:5px;border-radius:3px;background:#c5c9d0;margin:0 auto 10px}
+.sh-h .row{justify-content:space-between}
+.sh-h h2{font-size:20px;margin:0}
+.sh-b{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:0 14px calc(24px + env(safe-area-inset-bottom));-webkit-user-select:text;user-select:text}
+.tabs{display:flex;background:var(--chip);border-radius:10px;padding:2px;margin-top:10px}
+.tabs button{flex:1;min-height:34px;border-radius:8px;font-size:14px}
+.tabs button[aria-pressed=true]{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);font-weight:600}
+.gh{display:flex;justify-content:space-between;align-items:flex-end;padding:18px 6px 7px;font-size:13px;color:var(--mute)}
+.gh button{color:var(--acc);font-size:13px;min-height:28px}
+.grp{background:#fff;border-radius:12px;overflow:hidden}
+.li{display:flex;align-items:center;gap:10px;padding:10px 14px;min-height:48px;flex-wrap:wrap;width:100%;text-align:left}
+.li+.li{border-top:.5px solid var(--sep)}
+.li .n{flex:1;min-width:0}
+.li .v{font-variant-numeric:tabular-nums;white-space:nowrap;font-size:15px}
+.li .s2{flex-basis:100%;padding-left:20px;font-size:12.5px;color:var(--mute);font-variant-numeric:tabular-nums}
+.bar{flex-basis:100%;margin-left:20px;height:6px;border-radius:3px;background:var(--chip);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+button.li:active{background:var(--chip)}
+.chev{color:#b0b4bb;font-size:20px}
+.empty{padding:16px;color:var(--mute);font-size:14px;text-align:center}
+.foot{font-size:12.5px;color:var(--mute);padding:10px 6px}
+/* dialogs / action sheets */
+.dlgw{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;background:rgba(0,0,0,.3);padding:10px;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.dlgw.on{display:flex}
+.dlg{width:100%;max-width:420px;display:flex;flex-direction:column;gap:8px;animation:up .22s cubic-bezier(.2,.8,.2,1)}
+@keyframes up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.card{background:rgba(250,250,252,.97);border-radius:14px;overflow:hidden}
+.card .hd{padding:14px 16px 10px;text-align:center;font-size:13.5px;color:var(--mute)}
+.card .hd b{display:block;color:var(--ink);font-size:16px;margin-bottom:2px}
+.card .ab{width:100%;min-height:56px;font-size:18px;color:#0a64d6;border-top:.5px solid var(--sep)}
+.card .ab.red{color:var(--red)}
+.card .ab:active{background:#e9eaee}
+.cancel{background:#fff;border-radius:14px;min-height:56px;font-size:18px;font-weight:600;color:#0a64d6;width:100%}
+.form{padding:4px 16px 14px}
+.form label{display:block;font-size:13px;color:var(--mute);margin:8px 0 6px}
+.form input[type=date]{width:100%;font:inherit;font-size:17px;padding:12px;border:0;border-radius:10px;background:var(--chip);color:var(--ink);min-height:48px}
+.sum{font-size:13.5px;color:var(--mute);margin-top:10px;line-height:1.5;max-height:30vh;overflow:auto}
+.sum b{color:var(--ink);font-weight:600}
+.toast{position:fixed;left:50%;transform:translateX(-50%);z-index:30;background:rgba(30,32,36,.92);color:#fff;padding:10px 16px;border-radius:14px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:92vw;text-align:center}
+.toast.on{opacity:1}
+.home{max-width:560px;margin:0 auto;padding:60px 20px}
+/* desktop: side panel */
+@media (min-width:1000px){
+ .stage{right:var(--panel)}
+ .sheet{left:auto;right:0;top:0;width:var(--panel);height:100%;max-height:none;border-radius:0;transform:none;box-shadow:none;border-left:.5px solid var(--sep)}
+ .sheet .grab,#shx{display:none}
+ .sh-h{padding-top:max(16px,env(safe-area-inset-top))}
+ .scrim{display:none}
+ #bsheet{display:none}
+ .dlgw{align-items:center}
+ .dock{left:50%;right:auto;transform:translateX(-50%);width:min(760px,calc(100% - 20px))}
+}
+@media (max-width:560px){.ml{display:none}.seg button{padding:0 11px}}
+@media (max-width:380px){.btn{padding:0 12px}.info b{font-size:14px}}
+/* print */
+#print{display:none}
+@media print{
+ @page{size:A3 landscape;margin:12mm}
+ html,body{overflow:visible;height:auto;background:#fff}
+ .stage,.sheet,.scrim,.dlgw,.toast{display:none!important}
+ #print{display:block;color:#000;font-size:11pt;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #print h1{font-size:18pt;margin:0 0 2mm}
+ #print .meta{color:#555;margin-bottom:4mm}
+ #print .pg{break-after:page}
+ #print svg{width:100%;height:auto;max-height:230mm;display:block}
+ #print .lg{display:flex;flex-wrap:wrap;gap:4mm 8mm;margin:3mm 0}
+ #print .lg i{display:inline-block;width:5mm;height:4mm;border-radius:1mm;vertical-align:-1mm;margin-right:2mm;border:.2mm solid #0003}
+ #print table{border-collapse:collapse;width:100%;margin:2mm 0 6mm;font-size:10pt}
+ #print th,#print td{border:.25mm solid #999;padding:1.6mm 2.4mm;text-align:right;font-variant-numeric:tabular-nums}
+ #print th:first-child,#print td:first-child{text-align:left}
+ #print th{background:#eee}
+ #print tr.tt td{font-weight:700;background:#f6f6f6}
+ #print h2{font-size:13pt;margin:5mm 0 1mm;break-after:avoid}
+}
+</style>
+</head>
+<body>
+<div class="home hide" id="msg"></div>
+<div class="stage hide" id="stage">
+ <svg id="svg" role="img" aria-label="ნახაზი"></svg>
+ <div class="glass nav">
+  <a class="ib" href="./" aria-label="პროექტები" style="color:var(--ink);display:inline-flex;align-items:center;justify-content:center"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></a>
+  <div class="t"><b id="ttl"></b><span id="sub"></span></div>
+  <button class="ib" id="bsheet" aria-label="ჯამები"><svg class="i" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r=".6"/><circle cx="4" cy="12" r=".6"/><circle cx="4" cy="18" r=".6"/></svg></button>
+  <button class="ib" id="bmenu" aria-label="მენიუ"><svg class="i" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg></button>
+ </div>
+ <div class="glass legend" id="legend"><span><i style="background:#fff;border:1px solid #888"></i>დარჩა</span><span><i style="background:#888"></i>შენახული</span><span><i style="background:var(--now)"></i>ახალი</span></div>
+ <div class="glass fl" id="fl">
+  <button id="zin" aria-label="გადიდება"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="zout" aria-label="დაპატარავება"><svg class="i" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
+  <button id="zfit" aria-label="მთლიანი ნახაზი"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+  <button id="zpart" aria-label="ნახაზის არჩევა"><svg class="i" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1"/><rect x="13.5" y="3.5" width="7" height="7" rx="1"/><rect x="3.5" y="13.5" width="7" height="7" rx="1"/><rect x="13.5" y="13.5" width="7" height="7" rx="1"/></svg></button>
+ </div>
+ <div class="glass dock" id="dock">
+  <div class="row">
+   <div class="seg" id="mode">
+    <button data-m="pan" aria-label="გადაადგილება"><svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg><span class="ml">გადაადგ.</span></button>
+    <button data-m="sel" aria-pressed="true" aria-label="მონიშვნა"><svg class="i" viewBox="0 0 24 24" style="width:20px;height:20px"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="m10 10 7 3-3 1-1 3z"/></svg><span class="ml">მონიშვნა</span></button>
+   </div>
+   <div class="chips" id="chips"></div>
+  </div>
+  <div class="row">
+   <div class="info"><b id="ib"></b><span id="is"></span></div>
+   <button class="btn ic" id="undo" aria-label="დაბრუნება"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+   <button class="btn ic" id="bclear" aria-label="გასუფთავება"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+   <button class="btn pri" id="bsave">შენახვა</button>
+  </div>
+ </div>
+</div>
+<div class="scrim" id="scrim"></div>
+<aside class="sheet hide" id="sheet">
+ <div class="sh-h" id="shh">
+  <div class="grab"></div>
+  <div class="row"><h2 id="shtitle">ჯამები</h2><button class="btn ic" id="shx" aria-label="დახურვა"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="tabs" id="tabs"><button data-t="sum" aria-pressed="true">ჯამები</button><button data-t="rec">ჩანაწერები</button></div>
+ </div>
+ <div class="sh-b" id="shb"></div>
+</aside>
+<div class="dlgw" id="dlgw"><div class="dlg" id="dlg"></div></div>
+<div class="toast" id="toast"></div>
+<input type="file" id="fin" accept=".json,application/json" class="hide">
+<div id="print"></div>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{})}
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+addEventListener('hashchange',()=>location.reload());
+const b64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const msg=(h,t)=>{$('msg').classList.remove('hide');$('msg').innerHTML=`<h1>${h}</h1><p>${t}</p><p><a href="./">‹ პროექტები</a></p>`};
+const [fid,kstr]=location.hash.slice(1).split('.');
+if(!fid||!kstr){location.replace('./');return}
+let P;
+try{const r=await fetch('projects/'+fid+'.bin');if(!r.ok)throw 'net';const raw=b64((await r.text()).trim());
+ const key=await crypto.subtle.importKey('raw',b64(kstr),'AES-GCM',false,['decrypt']);
+ P=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))))}
+catch(e){msg(e==='net'?'ვერ ჩაიტვირთა':'ბმული არასწორია',e==='net'?'შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.':'შეამოწმეთ, რომ ბმული სრულად დააკოპირეთ.');return}
+try{let mine=JSON.parse(localStorage.getItem('fp-mine')||'[]');const it={f:fid,k:kstr,title:P.cfg.title,sub:P.cfg.sub||'',key:P.cfg.key};mine=mine.filter(x=>x.key!==it.key);mine.push(it);localStorage.setItem('fp-mine',JSON.stringify(mine))}catch(e){}
+
+// ================= data
+const C=P.cfg,ELS=P.els,PID=P.id,KEY=C.key+'-tl';
+document.title=C.title;$('ttl').textContent=C.title;
+$('stage').classList.remove('hide');$('sheet').classList.remove('hide');
+const CATS=C.cats.map(c=>c[0]),CN={},CS={},CC={};C.cats.forEach(([k,n,s,c])=>{CN[k]=n;CS[k]=s;CC[k]=c});
+const PARTS=C.blocks.flatMap(b=>b[2]);
+const PF=p=>(C.pfull&&C.pfull[p])||p;
+const byId={};ELS.forEach(e=>{byId[e.id]=e;let x=0,y=0;e.g.forEach(q=>{x+=q[0];y+=q[1]});e.cx=x/e.g.length;e.cy=y/e.g.length});
+const fmt=v=>(Math.round(v*10)/10).toFixed(1).replace('.',',');
+const dfmt=d=>d?d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4):'';
+const today=()=>{const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0')};
+const RC=['#1E6FE0','#1E9E4A','#C2185B','#00A3A3','#7B3FD1','#D99A00','#6D4C41','#E0533D','#3949AB','#7CB342','#00897B','#F06292'];
+
+// state
+let S={recs:[],tag:{}};let draft=new Set(),editing=null,asOf=null,filter='all',mode='sel',undoS=[];
+function load(){
+ try{const l=JSON.parse(localStorage.getItem(KEY)||'null');if(l&&l.recs){S={recs:l.recs,tag:l.tag||{}};draft=new Set(l.draft||[]);editing=l.editing||null;if(editing&&!S.recs.find(r=>r.id===editing))editing=null;return}}catch(e){}
+ // migrate old monthly marks
+ try{const o=JSON.parse(localStorage.getItem(C.key)||'null');if(o&&o.done){const by={};for(const[k,m]of Object.entries(o.done)){const id=k.replace(/^L1:/,'');if(!byId[id])continue;(by[m]=by[m]||[]).push(id)}
+  const t=today();for(const m of Object.keys(by).sort()){const last=new Date(+m.slice(0,4),+m.slice(5,7),0);let d=m+'-'+String(last.getDate()).padStart(2,'0');if(d>t)d=t;const r={id:'r'+m.replace('-',''),date:d};S.recs.push(r);by[m].forEach(i=>S.tag[i]=r.id)}}}catch(e){}
+}
+load();
+const sortRecs=()=>S.recs.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0);sortRecs();
+const recById=id=>S.recs.find(r=>r.id===id);
+const recIdx=id=>S.recs.findIndex(r=>r.id===id);
+let saveT;function persist(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify({v:1,recs:S.recs,tag:S.tag,draft:[...draft],editing}))}catch(e){toast('ვერ შეინახა მოწყობილობაზე – შეინახეთ ფაილი')}},150)}
+
+// ================= svg
+const svg=$('svg'),NS='http://www.w3.org/2000/svg';
+const [X0,Y0,W0,H0]=C.view;let vb={x:X0,y:Y0,w:W0,h:H0};
+const setVB=()=>svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+let html='';
+for(const p of PARTS){const q=P.parts[p];if(q){const xs=q.poly.map(a=>a[0]),ys=q.poly.map(a=>a[1]);html+=`<rect class="sheetbg" x="${Math.min(...xs)-6}" y="${Math.min(...ys)-6}" width="${Math.max(...xs)-Math.min(...xs)+12}" height="${Math.max(...ys)-Math.min(...ys)+12}" rx="4"/>`}}
+html+=`<path class="bgp" d="${P.bg}"/>`;
+for(const e of ELS)html+=`<g class="el" style="--c:${CC[e.t]}" data-id="${e.id}"><polygon points="${e.g.map(a=>a.join(',')).join(' ')}"/></g>`;
+for(const p of PARTS){const l=C.labels&&C.labels[p];if(l)html+=`<text class="pt" x="${l[0]}" y="${l[1]}">${esc((C.ltext&&C.ltext[p])||PF(p))}</text>`}
+html+=`<rect class="boxr hide" id="boxr"/>`;
+svg.innerHTML=html;
+const G={};svg.querySelectorAll('.el').forEach(g=>G[g.dataset.id]=g);
+const boxr=$('boxr');
+
+// ================= ui: chips & mode
+$('chips').innerHTML=[['all','ყველა'],...C.cats.map(c=>[c[0],c[2]])].map(([k,n])=>`<button data-f="${k}" aria-pressed="${k===filter}">${k==='all'?'':`<span class="dot" style="background:${CC[k]}"></span>`}${esc(n)}</button>`).join('');
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;filter=b.dataset.f;$('chips').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));paint()};
+function setMode(m){mode=m;$('mode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.m===m));svg.style.cursor=m==='pan'?'grab':'crosshair'}
+$('mode').onclick=e=>{const b=e.target.closest('button');if(b)setMode(b.dataset.m)};setMode('sel');
+
+// ================= paint
+function visibleRec(rid){if(!rid)return false;if(rid===editing)return false;if(asOf){return recIdx(rid)<=recIdx(asOf)}return true}
+function paint(){
+ for(const e of ELS){const g=G[e.id],rid=S.tag[e.id],dr=draft.has(e.id),sv=!dr&&visibleRec(rid);
+  g.classList.toggle('dr',dr);g.classList.toggle('sv',sv);
+  g.classList.toggle('off',filter!=='all'&&e.t!==filter)}
+ // header / dock
+ const sub=$('sub');
+ if(asOf){sub.textContent='ნახვა '+dfmt(recById(asOf).date)+'-მდე';sub.className='on'}
+ else if(editing){sub.textContent='რედაქტირება: '+dfmt(recById(editing).date);sub.className='on'}
+ else{const n=S.recs.length;sub.textContent=n?`${n} ჩანაწერი · ბოლო ${dfmt(S.recs[n-1].date)}`:'ჯერ არაფერია შენახული';sub.className=''}
+ const a=[...draft].reduce((s,i)=>s+byId[i].a,0);
+ if(asOf){$('ib').textContent='ნახვის რეჟიმი';$('is').textContent='მონიშვნა გამორთულია'}
+ else if(editing){$('ib').textContent=`ჩანაწერი ${dfmt(recById(editing).date)}`;$('is').textContent=`${draft.size} ფილა · ${fmt(a)} მ²`}
+ else if(draft.size){$('ib').textContent=`ახალი: ${draft.size} ფილა · ${fmt(a)} მ²`;$('is').textContent='შეინახეთ თარიღით'}
+ else{$('ib').textContent='მონიშნეთ შესრულებული ფილები';$('is').textContent=mode==='sel'?'შეეხეთ ან გაავლეთ ჩარჩო':'გადაადგილების რეჟიმი'}
+ $('bclear').setAttribute('aria-label',asOf?'დახურვა':editing?'გაუქმება':'გასუფთავება');$('bclear').title=$('bclear').getAttribute('aria-label');
+ $('bclear').disabled=!asOf&&!editing&&!draft.size;
+ $('bsave').classList.toggle('hide',!!asOf);$('bsave').disabled=!editing&&!draft.size;
+ $('undo').disabled=!undoS.length||!!asOf;
+ renderSheet();persist()}
+
+// ================= selection
+const selectable=e=>!(filter!=='all'&&e.t!==filter)&&!(S.tag[e.id]&&S.tag[e.id]!==editing);
+function change(add,rem){if(!add.length&&!rem.length)return;add.forEach(i=>draft.add(i));rem.forEach(i=>draft.delete(i));undoS.push({add,rem});if(undoS.length>100)undoS.shift();paint()}
+function tap(id){if(asOf){toast('ნახვის რეჟიმია – დახურეთ რედაქტირებისთვის');return}
+ const e=byId[id];if(!e)return;const rid=S.tag[id];
+ if(rid&&rid!==editing){toast(`შენახულია ${dfmt(recById(rid).date)}-ში. შესაცვლელად გახსენით ეს ჩანაწერი.`);return}
+ if(draft.has(id))change([],[id]);else change([id],[]);
+ if(navigator.vibrate)try{navigator.vibrate(8)}catch(_){}}
+function boxIds(r){return ELS.filter(e=>selectable(e)&&e.cx>=r.x&&e.cx<=r.x+r.w&&e.cy>=r.y&&e.cy<=r.y+r.h).map(e=>e.id)}
+$('undo').onclick=()=>{const u=undoS.pop();if(!u)return;u.add.forEach(i=>draft.delete(i));u.rem.forEach(i=>draft.add(i));paint()};
+$('bclear').onclick=()=>{
+ if(asOf){asOf=null;paint();return}
+ if(editing){ask('რედაქტირება გაუქმდეს?','ცვლილებები არ შეინახება.',[['გაუქმება','red',()=>{editing=null;draft.clear();undoS=[];paint()}]]);return}
+ ask('ახალი მონიშვნა გასუფთავდეს?',`${draft.size} ფილა მოიხსნება.`,[['გასუფთავება','red',()=>{change([],[...draft])}]])};
+$('bsave').onclick=()=>saveDlg();
+
+// ================= view / gestures
+function toSvg(cx,cy){const m=svg.getScreenCTM().inverse();const p=svg.createSVGPoint();p.x=cx;p.y=cy;return p.matrixTransform(m)}
+function pxScale(){const r=svg.getBoundingClientRect();return Math.max(vb.w/r.width,vb.h/r.height)}
+function zoomAt(cx,cy,f){const p=toSvg(cx,cy);const nw=Math.min(Math.max(vb.w*f,25),W0*2.2);const k=nw/vb.w;vb={x:p.x-(p.x-vb.x)*k,y:p.y-(p.y-vb.y)*k,w:nw,h:vb.h*k};setVB()}
+function fitBox(x,y,w,h){const r=svg.getBoundingClientRect();const nb=document.querySelector('.nav').getBoundingClientRect(),db=$('dock').getBoundingClientRect(),fl=$('fl').getBoundingClientRect();
+ const padT=nb.bottom-r.top+42,padB=r.bottom-db.top+10,padR=12+(r.right-fl.left>0&&r.right-fl.left<80?r.right-fl.left:0),padL=12;
+ const aw=Math.max(r.width-padL-padR,100),ah=Math.max(r.height-padT-padB,100),s=Math.max(w/aw,h/ah);
+ vb={x:x-padL*s-(aw*s-w)/2,y:y-padT*s-(ah*s-h)/2,w:r.width*s,h:r.height*s};setVB()}
+const fitAll=()=>fitBox(X0,Y0,W0,H0);
+function fitPart(p){const q=P.parts[p].poly,xs=q.map(a=>a[0]),ys=q.map(a=>a[1]);const x=Math.min(...xs),y=Math.min(...ys)-60;fitBox(x-10,y,Math.max(...xs)-x+20,Math.max(...ys)-y+10)}
+const ptrs=new Map();let gs=null;
+svg.addEventListener('pointerdown',e=>{if(e.button===2)return;svg.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(ptrs.size===1){const panLike=mode==='pan'||e.button===1||spaceDown||!!asOf;gs={t:panLike?'pan':'tap',sx:e.clientX,sy:e.clientY,vb0:{...vb},s:pxScale()};if(panLike)svg.style.cursor='grabbing'}
+ else if(ptrs.size===2){boxr.classList.add('hide');const[a,b]=[...ptrs.values()];gs={t:'pinch',d0:Math.hypot(a.x-b.x,a.y-b.y),m0:{x:(a.x+b.x)/2,y:(a.y+b.y)/2},vb0:{...vb},p0:toSvg((a.x+b.x)/2,(a.y+b.y)/2)}}});
+svg.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId)||!gs)return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ if(gs.t==='pinch'&&ptrs.size>=2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  let k=gs.d0/Math.max(d,1);let nw=Math.min(Math.max(gs.vb0.w*k,25),W0*2.2);k=nw/gs.vb0.w;const r=svg.getBoundingClientRect(),s=Math.max(nw/r.width,gs.vb0.h*k/r.height);
+  vb={x:gs.p0.x-(m.x-r.left)*s-(nw-r.width*s)/2,y:gs.p0.y-(m.y-r.top)*s-(gs.vb0.h*k-r.height*s)/2,w:nw,h:gs.vb0.h*k};setVB();return}
+ const dx=e.clientX-gs.sx,dy=e.clientY-gs.sy;
+ if(gs.t==='pan'){vb={...vb,x:gs.vb0.x-dx*gs.s,y:gs.vb0.y-dy*gs.s};setVB();return}
+ if(gs.t==='tap'&&Math.hypot(dx,dy)>8){gs.t='box';gs.p0=toSvg(gs.sx,gs.sy)}
+ if(gs.t==='box'){const p=toSvg(e.clientX,e.clientY);const r={x:Math.min(gs.p0.x,p.x),y:Math.min(gs.p0.y,p.y),w:Math.abs(p.x-gs.p0.x),h:Math.abs(p.y-gs.p0.y)};gs.r=r;
+  const ids=boxIds(r);gs.rm=ids.length>0&&ids.every(i=>draft.has(i));
+  boxr.setAttribute('x',r.x);boxr.setAttribute('y',r.y);boxr.setAttribute('width',r.w);boxr.setAttribute('height',r.h);boxr.classList.remove('hide');boxr.classList.toggle('rm',gs.rm)}});
+const up=e=>{if(!ptrs.has(e.pointerId))return;ptrs.delete(e.pointerId);
+ if(gs&&ptrs.size===0){
+  if(gs.t==='tap'){const t=document.elementFromPoint(e.clientX,e.clientY);const g=t&&t.closest&&t.closest('.el');if(g)tap(g.dataset.id)}
+  else if(gs.t==='box'&&gs.r){boxr.classList.add('hide');if(asOf){}else{const ids=boxIds(gs.r);if(!ids.length)toast('ჩარჩოში თავისუფალი ფილა არ არის');else if(gs.rm)change([],ids);else change(ids.filter(i=>!draft.has(i)),[])}}
+  gs=null;svg.style.cursor=mode==='pan'?'grab':'crosshair'}
+ else if(gs&&gs.t==='pinch'&&ptrs.size===1){const[a]=[...ptrs.values()];gs={t:'pan',sx:a.x,sy:a.y,vb0:{...vb},s:pxScale()}}};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',e=>{boxr.classList.add('hide');if(gs&&gs.t==='box')gs.t='none';up(e)});
+svg.addEventListener('wheel',e=>{e.preventDefault();const zoomy=e.ctrlKey||(e.deltaMode===1)||(e.deltaX===0&&Math.abs(e.deltaY)>=40&&Number.isInteger(e.deltaY));
+ if(zoomy){zoomAt(e.clientX,e.clientY,Math.exp(e.deltaY*(e.ctrlKey?0.01:0.0018)))}else{const s=pxScale();vb={...vb,x:vb.x+e.deltaX*s,y:vb.y+e.deltaY*s};setVB()}},{passive:false});
+svg.addEventListener('contextmenu',e=>e.preventDefault());
+let spaceDown=false;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(e.code==='Space'){spaceDown=true;e.preventDefault()}
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo').click()}
+ if(e.key==='Escape'){closeDlg();closeSheet()}});
+addEventListener('keyup',e=>{if(e.code==='Space')spaceDown=false});
+$('zin').onclick=()=>{const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,.6)};
+$('zout').onclick=()=>{const r=svg.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,1/.6)};
+$('zfit').onclick=fitAll;
+$('zpart').onclick=()=>ask('ნახაზის არჩევა','',[...PARTS.map(p=>[PF(p),'',()=>fitPart(p)]),['მთლიანი ნახაზი','',fitAll]]);
+
+// ================= sheet
+let tab='sum';
+const isDesk=()=>matchMedia('(min-width:1000px)').matches;
+function openSheet(t){if(t)setTab(t);$('sheet').classList.add('on');$('scrim').classList.add('on')}
+function closeSheet(){$('sheet').classList.remove('on');$('scrim').classList.remove('on')}
+$('bsheet').onclick=()=>openSheet();$('shx').onclick=closeSheet;$('scrim').onclick=closeSheet;
+{let y0=null;$('shh').addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;y0=e.clientY;$('shh').setPointerCapture(e.pointerId)});
+ $('shh').addEventListener('pointermove',e=>{if(y0===null||isDesk())return;const d=Math.max(0,e.clientY-y0);$('sheet').style.transition='none';$('sheet').style.transform=`translateY(${d}px)`});
+ $('shh').addEventListener('pointerup',e=>{if(y0===null)return;const d=e.clientY-y0;y0=null;$('sheet').style.transition='';$('sheet').style.transform='';if(d>90&&!isDesk())closeSheet()})}
+function setTab(t){tab=t;$('tabs').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.t===t));$('shtitle').textContent=t==='sum'?'ჯამები':'ჩანაწერები';renderSheet()}
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b)setTab(b.dataset.t)};
+
+function stats(){ // per part/type: s scope, d saved(visible), n draft, per rec
+ const R={};for(const e of ELS){const k=e.p+'|'+e.t,o=R[k]||(R[k]={s:0,d:0,n:0,r:{}});o.s+=e.a;
+  if(draft.has(e.id))o.n+=e.a;else{const rid=S.tag[e.id];if(visibleRec(rid)){o.d+=e.a;o.r[rid]=(o.r[rid]||0)+e.a}}}
+ return R}
+function renderSheet(){const R=stats(),b=$('shb');
+ if(tab==='sum'){let h='';
+  const nowA=[...draft].reduce((s,i)=>s+byId[i].a,0);
+  h+=`<div class="gh"><span>${asOf?'ნახვა '+dfmt(recById(asOf).date)+'-მდე':editing?'რედაქტირება: '+dfmt(recById(editing).date):'ახლა მონიშნული: <b style="color:var(--acc)">'+fmt(nowA)+' მ²</b>'}</span></div>`;
+  PARTS.forEach((p,i)=>{h+=`<div class="gh"><span>${i+1}. ${esc(PF(p))}</span><button data-zp="${p}">ნახაზზე ›</button></div><div class="grp">`;
+   for(const c of CATS){const o=R[p+'|'+c];if(!o||!o.s)continue;const pd=o.d/o.s*100,pn=o.n/o.s*100;
+    h+=`<div class="li"><span class="dot" style="background:${CC[c]}"></span><span class="n">${esc(CN[c])}</span><span class="v">${o.n?`<b style="color:var(--acc)">+${fmt(o.n)}</b> · `:''}${fmt(o.d)} / ${fmt(o.s)} მ²</span>
+    <div class="bar"><i style="width:${pd.toFixed(2)}%;background:${CC[c]}"></i><i style="width:${pn.toFixed(2)}%;background:var(--now)"></i></div>
+    <div class="s2">შენახული ${Math.round(pd)}%${o.n?` · ახლა მონიშნული ${fmt(o.n)} მ²`:''} · დარჩა ${fmt(o.s-o.d-o.n)} მ²</div></div>`}
+   h+='</div>'});
+  h+=`<div class="foot">ნარინჯისფერი – ახლა მონიშნული (ჯერ არ არის შენახული). სამუშაო ინახება ამ მოწყობილობაზე; სხვა მოწყობილობაზე გადასატანად: ⋯ → ფაილის შენახვა.</div>`;
+  b.innerHTML=h}
+ else{let h='';
+  if(!S.recs.length)h+='<div class="grp"><div class="empty">ჯერ არცერთი ჩანაწერი არ არის. მონიშნეთ ფილები და დააჭირეთ „შენახვა“.</div></div>';
+  else{h+='<div class="gh"><span>შეეხეთ ჩანაწერს ნახვის, რედაქტირების ან წაშლისთვის</span></div><div class="grp">';
+   [...S.recs].reverse().forEach(r=>{const i=recIdx(r.id);let a=0,n=0;for(const[id,rid]of Object.entries(S.tag))if(rid===r.id&&byId[id]){a+=byId[id].a;n++}
+    const parts=PARTS.map(p=>{let s=0;for(const e of ELS)if(e.p===p&&S.tag[e.id]===r.id)s+=e.a;return s?`${esc(C.pshort?C.pshort[p]:p)} ${fmt(s)}`:''}).filter(Boolean).join(' · ');
+    h+=`<button class="li" data-r="${r.id}"><span class="dot" style="background:${RC[i%RC.length]}"></span><span class="n"><b>${dfmt(r.date)}</b>${r.id===editing?' <small style="color:var(--acc)">· რედაქტირდება</small>':''}${r.id===asOf?' <small style="color:var(--acc)">· ნახვა</small>':''}</span><span class="v">${fmt(a)} მ²</span><span class="chev">›</span><div class="s2">${n} ფილა${parts?' · '+parts:''}</div></button>`});
+   h+='</div>'}
+  h+=`<div class="gh"><span>ფაილი</span></div><div class="grp"><button class="li" id="fsave"><span class="n">ფაილის შენახვა</span><span class="chev">›</span></button><button class="li" id="fopen"><span class="n">ფაილის გახსნა</span><span class="chev">›</span></button><button class="li" id="fpdf"><span class="n">PDF ექსპორტი</span><span class="chev">›</span></button></div>`;
+  b.innerHTML=h;
+  $('fsave').onclick=saveFile;$('fopen').onclick=()=>$('fin').click();$('fpdf').onclick=exportPdf}
+}
+$('shb').addEventListener('click',e=>{const z=e.target.closest('[data-zp]');if(z){if(!isDesk())closeSheet();fitPart(z.dataset.zp);return}
+ const r=e.target.closest('[data-r]');if(r)recMenu(r.dataset.r)});
+
+// ================= records
+function recMenu(id){const r=recById(id);if(!r)return;
+ ask(dfmt(r.date),'ჩანაწერი',[
+  [asOf===id?'ნახვის დახურვა':'ნახვა ამ თარიღამდე','',()=>{asOf=asOf===id?null:id;if(!isDesk())closeSheet();paint()}],
+  ['რედაქტირება','',()=>startEdit(id)],
+  ['წაშლა','red',()=>ask(`წაიშალოს ${dfmt(r.date)}?`,'მისი ფილები ისევ თავისუფალი გახდება. ეს ვერ დაბრუნდება.',[['წაშლა','red',()=>delRec(id)]])]])}
+function startEdit(id){const go=()=>{asOf=null;editing=id;draft=new Set(Object.keys(S.tag).filter(k=>S.tag[k]===id));undoS=[];if(!isDesk())closeSheet();paint();toast('შეცვალეთ მონიშვნა და დააჭირეთ „შენახვა“')};
+ if(draft.size&&!editing)ask('ახალი მონიშვნა გაუქმდება','რედაქტირების დაწყებამდე შეუნახავი მონიშვნა მოიხსნება.',[['გაგრძელება','red',go]]);else go()}
+function delRec(id){for(const k of Object.keys(S.tag))if(S.tag[k]===id)delete S.tag[k];S.recs=S.recs.filter(r=>r.id!==id);if(editing===id){editing=null;draft.clear()}if(asOf===id)asOf=null;undoS=[];paint();toast('ჩანაწერი წაიშალა')}
+function saveDlg(){const r=editing?recById(editing):null;const R={};for(const i of draft){const e=byId[i];R[e.p+'|'+e.t]=(R[e.p+'|'+e.t]||0)+e.a}
+ let sum='';PARTS.forEach(p=>{const l=CATS.filter(c=>R[p+'|'+c]).map(c=>`${CN[c]} ${fmt(R[p+'|'+c])} მ²`);if(l.length)sum+=`<b>${esc(PF(p))}</b><br>${l.join(' · ')}<br>`});
+ const tot=[...draft].reduce((s,i)=>s+byId[i].a,0);
+ $('dlg').innerHTML=`<div class="card"><div class="hd"><b>${r?'ჩანაწერის შენახვა':'ახალი ჩანაწერი'}</b>${draft.size} ფილა · ${fmt(tot)} მ²</div><div class="form"><label for="dt">შესრულების თარიღი</label><input type="date" id="dt" value="${r?r.date:today()}"><div class="sum">${sum||'ფილა არ არის მონიშნული'+(r?' – ჩანაწერი დარჩება ცარიელი':'')}</div></div><button class="ab" id="dok" style="font-weight:600">შენახვა</button></div><button class="cancel" id="dno">გაუქმება</button>`;
+ openDlg();$('dno').onclick=closeDlg;
+ $('dok').onclick=()=>{const d=$('dt').value;if(!/^\d{4}-\d\d-\d\d$/.test(d)){toast('აირჩიეთ თარიღი');return}
+  let rec=r;if(rec){for(const k of Object.keys(S.tag))if(S.tag[k]===rec.id)delete S.tag[k];rec.date=d}else{rec={id:'r'+Date.now().toString(36),date:d};S.recs.push(rec)}
+  draft.forEach(i=>S.tag[i]=rec.id);sortRecs();draft.clear();editing=null;undoS=[];closeDlg();paint();toast(`შენახულია: ${dfmt(d)} · ${fmt(tot)} მ²`)}}
+
+// ================= dialogs
+function openDlg(){$('dlgw').classList.add('on')}
+function closeDlg(){$('dlgw').classList.remove('on')}
+$('dlgw').addEventListener('pointerdown',e=>{if(e.target===$('dlgw'))closeDlg()});
+function ask(title,text,acts){$('dlg').innerHTML=`<div class="card">${title||text?`<div class="hd">${title?`<b>${esc(title)}</b>`:''}${esc(text||'')}</div>`:''}${acts.map((a,i)=>`<button class="ab ${a[1]}" data-i="${i}">${esc(a[0])}</button>`).join('')}</div><button class="cancel" id="dno">გაუქმება</button>`;
+ openDlg();$('dno').onclick=closeDlg;$('dlg').querySelectorAll('.ab').forEach(b=>b.onclick=()=>{closeDlg();acts[+b.dataset.i][2]()})}
+$('bmenu').onclick=()=>ask('',C.title,[['ფაილის შენახვა','',saveFile],['ფაილის გახსნა','',()=>$('fin').click()],['PDF ექსპორტი','',exportPdf],['ჩანაწერები','',()=>openSheet('rec')]]);
+let tt;function toast(t){const el=$('toast');el.textContent=t;el.style.bottom=(innerHeight-$('dock').getBoundingClientRect().top+10)+'px';el.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>el.classList.remove('on'),2600)}
+
+// ================= files
+async function saveFile(){const data={app:'facade-progress',project:PID,v:1,saved:new Date().toISOString(),recs:S.recs,tag:S.tag,draft:[...draft]};
+ const name=`${PID}-${today()}.json`,blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+ try{const f=new File([blob],name,{type:'application/json'});if(matchMedia('(pointer:coarse)').matches&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000);toast('ფაილი ჩამოიტვირთა: '+name)}
+$('fin').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let j;try{j=JSON.parse(await f.text())}catch(_){toast('ფაილი ვერ წაიკითხა');return}
+ if(!j||!Array.isArray(j.recs)||typeof j.tag!=='object'){toast('ეს არ არის პროექტის ფაილი');return}
+ if(j.project&&j.project!==PID){toast('ეს ფაილი სხვა პროექტისაა');return}
+ const n=j.recs.length;ask('ფაილის გახსნა',`ფაილში ${n} ჩანაწერია${j.saved?' ('+dfmt(j.saved.slice(0,10))+')':''}. მიმდინარე სამუშაო ამ მოწყობილობაზე შეიცვლება.`,[['გახსნა','',()=>{S={recs:j.recs,tag:j.tag};sortRecs();draft=new Set((j.draft||[]).filter(i=>byId[i]));editing=null;asOf=null;undoS=[];paint();toast('ფაილი გაიხსნა')}]])};
+
+// ================= pdf
+function exportPdf(){
+ if(!S.recs.length){toast('ჯერ არაფერია შენახული');return}
+ const R=stats();const t=today();
+ const colOf=rid=>RC[recIdx(rid)%RC.length];
+ let shapes='';for(const p of PARTS){const q=P.parts[p];const xs=q.poly.map(a=>a[0]),ys=q.poly.map(a=>a[1]);shapes+=`<rect x="${Math.min(...xs)-6}" y="${Math.min(...ys)-6}" width="${Math.max(...xs)-Math.min(...xs)+12}" height="${Math.max(...ys)-Math.min(...ys)+12}" fill="#fff" stroke="#ccc" stroke-width="1"/>`}
+ shapes+=`<path d="${P.bg}" fill="none" stroke="#bbb" stroke-width=".6"/>`;
+ for(const e of ELS){const rid=S.tag[e.id],v=visibleRec(rid)||(rid&&rid===editing);const pts=e.g.map(a=>a.join(',')).join(' ');
+  shapes+=v?`<polygon points="${pts}" fill="${colOf(rid)}" fill-opacity=".85" stroke="#333" stroke-width=".5"/>`:`<polygon points="${pts}" fill="#fff" stroke="#888" stroke-width=".5"/>`}
+ for(const p of PARTS){const l=C.labels&&C.labels[p];if(l)shapes+=`<text x="${l[0]}" y="${l[1]}" font-size="40" font-weight="600" fill="#222" font-family="Noto Sans Georgian,sans-serif">${esc((C.ltext&&C.ltext[p])||PF(p))}</text>`}
+ const recs=S.recs.filter(r=>visibleRec(r.id)||r.id===editing);
+ const lg=recs.map(r=>`<span><i style="background:${colOf(r.id)}"></i>${dfmt(r.date)}</span>`).join('')+`<span><i style="background:#fff"></i>დარჩა</span>`;
+ let tb='';PARTS.forEach((p,i)=>{tb+=`<h2>${i+1}. ${esc(PF(p))}</h2><table><tr><th>სამუშაო</th>${recs.map(r=>`<th>${dfmt(r.date)}</th>`).join('')}<th>სულ შესრულებული, მ²</th><th>მოცულობა, მ²</th><th>დარჩა, მ²</th><th>%</th></tr>`;
+  const T={s:0,d:0,r:{}};
+  for(const c of CATS){const o=R[p+'|'+c];if(!o||!o.s)continue;const d=recs.reduce((s,r)=>s+(o.r[r.id]||0),0);T.s+=o.s;T.d+=d;recs.forEach(r=>T.r[r.id]=(T.r[r.id]||0)+(o.r[r.id]||0));
+   tb+=`<tr><td>${esc(CN[c])}</td>${recs.map(r=>`<td>${o.r[r.id]?fmt(o.r[r.id]):'–'}</td>`).join('')}<td>${fmt(d)}</td><td>${fmt(o.s)}</td><td>${fmt(o.s-d)}</td><td>${Math.round(d/o.s*100)}%</td></tr>`}
+  tb+=`<tr class="tt"><td>სულ</td>${recs.map(r=>`<td>${T.r[r.id]?fmt(T.r[r.id]):'–'}</td>`).join('')}<td>${fmt(T.d)}</td><td>${fmt(T.s)}</td><td>${fmt(T.s-T.d)}</td><td>${T.s?Math.round(T.d/T.s*100):0}%</td></tr></table>`});
+ const note=(editing?'შენიშვნა: ჩანაწერი რედაქტირდება – ნაჩვენებია ბოლოს შენახული სახით. ':'')+(asOf?'ნაჩვენებია '+dfmt(recById(asOf).date)+'-მდე. ':'')+(draft.size&&!editing?'შეუნახავი მონიშვნა ანგარიშში არ შედის.':'');
+ $('print').innerHTML=`<div class="pg"><h1>${esc(C.title)}</h1><div class="meta">შესრულებული სამუშაოები · ექსპორტი ${dfmt(t)}${note?' · '+esc(note):''}</div><div class="lg">${lg}</div><svg viewBox="${C.view.join(' ')}" xmlns="${NS}">${shapes}</svg></div>
+ <div><h1>მონაცემები</h1><div class="meta">ფართობები მ²-ში, თარიღების მიხედვით</div>${tb}</div>`;
+ document.title=`${C.title} ${dfmt(t)}`;
+ setTimeout(()=>{window.print();setTimeout(()=>document.title=C.title,1000)},120)}
+
+// ================= init
+function layout(){const nb=document.querySelector('.nav').getBoundingClientRect();$('legend').style.top=(nb.bottom+8)+'px';$('fl').style.top=(nb.bottom+8)+'px'}
+layout();paint();
+requestAnimationFrame(()=>{fitAll();if(isDesk())setTab('sum')});
+addEventListener('resize',()=>{layout();clearTimeout(window.__r);window.__r=setTimeout(fitAll,150)});
+if(!localStorage.getItem('fp-tl-hint')){setTimeout(()=>{toast('შეეხეთ ფილას ან გაავლეთ ჩარჩო მონიშვნისთვის · ორი თითით – გადაადგილება');try{localStorage.setItem('fp-tl-hint','1')}catch(e){}},700)}
+})();
+</script>
+</body>
+</html>

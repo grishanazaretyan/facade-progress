@@ -215,6 +215,7 @@ try{const r=await fetch('projects/'+fid+'.bin');if(!r.ok)throw 'net';const raw=b
  P=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:raw.slice(0,12)},key,raw.slice(12))))}
 catch(e){fail(e==='net'?'ვერ ჩაიტვირთა':'ბმული არასწორია',e==='net'?'შეამოწმეთ ინტერნეტი და სცადეთ თავიდან.':'შეამოწმეთ, რომ ბმული სრულად დააკოპირეთ.');return}
 const pid=P.id;
+if(P.cfg.mode==='timeline'){try{let m=JSON.parse(localStorage.getItem('fp-mine')||'[]');const it={f:fid,k:kstr,title:P.cfg.title,sub:P.cfg.sub||'',key:P.cfg.key};m=m.filter(x=>x.key!==it.key);m.push(it);localStorage.setItem('fp-mine',JSON.stringify(m))}catch(e){}location.replace('tl.html'+location.hash);return}
 {const it={f:fid,k:kstr,title:P.cfg.title,sub:P.cfg.sub||'',key:P.cfg.key};mine=mine.filter(x=>x.key!==it.key);mine.push(it);try{localStorage.setItem(MINE,JSON.stringify(mine))}catch(e){}}
 $('app').classList.remove('hide');
 const C=P.cfg,D={els:P.els,parts:P.parts},BG=P.bg,KEY=C.key;
