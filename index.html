@@ -177,7 +177,7 @@ pre{background:var(--grp);border-radius:12px;padding:14px 16px;margin:0;font:inh
 </div>
 <main id="stats">
  <div class="gh"><b id="kh">ამ თვეში</b></div>
- <div class="grp" id="kpis"></div>
+ <div id="kpis"></div>
  <div class="gh"><b>ნაწილების მიხედვით</b><span id="bulk"></span></div>
  <div class="seg" id="ptype" style="margin:0 0 8px"></div>
  <div class="tw"><table id="tbl"></table></div>
@@ -278,15 +278,17 @@ function renderNums(){const S=sums(),m=mon.value;const MK=['იანვარ�
  $('kh').textContent=mname;$('rh').textContent='ანგარიში, '+mname;
  const g=(p,c)=>S[p+'|'+c]||Z();
  const tot=c=>PARTS.reduce((a,p)=>add(a,g(p,c)),Z());
- $('kpis').innerHTML=CATS.map(c=>{const t=tot(c),pc=t.s?t.d/t.s*100:0;return`<div class="li"><span class="dot" style="background:${CC[c]}"></span><span class="n">${esc(CN[c])}</span><span class="v"><b>${fmt(t.n)}</b> მ² ამ თვეში</span><div class="bar"><i style="width:${pc.toFixed(1)}%;background:${CC[c]}"></i></div><div class="sub2">სულ დამონტაჟებული ${fmt(t.d)} / ${fmt(t.s)} მ² · ${Math.round(pc)}%</div></div>`}).join('');
+ const kit=(c,t)=>{const pc=t.s?t.d/t.s*100:0;return`<div class="li"><span class="dot" style="background:${CC[c]}"></span><span class="n">${esc(CN[c])}</span><span class="v"><b>${fmt(t.n)}</b> მ² ამ თვეში</span><div class="bar"><i style="width:${pc.toFixed(1)}%;background:${CC[c]}"></i></div><div class="sub2">სულ დამონტაჟებული ${fmt(t.d)} / ${fmt(t.s)} მ² · ${Math.round(pc)}%</div></div>`};
+ const POrd=C.blocks.flatMap(b=>b[2]);
+ $('kpis').innerHTML=C.pfull?POrd.map((p,i)=>`<div class="gh"><b>${i+1}. ${esc(C.pfull[p]||p)}</b></div><div class="grp">`+CATS.filter(c=>g(p,c).s>0).map(c=>kit(c,g(p,c))).join('')+'</div>').join(''):'<div class="grp">'+CATS.map(c=>kit(c,tot(c))).join('')+'</div>';
  const pc=v=>v.s?Math.round(v.d/v.s*100)+'%':'–';const cell=v=>`<td>${v.n?'<b>'+fmt(v.n)+'</b>':'–'}</td><td>${fmt(v.d)} <small>/ ${fmt(v.s)}</small></td><td><small>${pc(v)}</small></td>`;const c=ptype;
  let h=`<tr><th></th><th>ამ თვეში</th><th>სულ / მოცულობა, მ²</th><th></th></tr>`;
  for(const [,bn,ps] of C.blocks){
   h+=`<tr class="bk"><td>${esc(bn)}</td>${cell(ps.reduce((a,p)=>add(a,g(p,c)),Z()))}</tr>`;
   for(const p of ps)h+=`<tr class="pr" data-p="${p}"><td>${esc(psh(p))}</td>${cell(g(p,c))}</tr>`}
  $('tbl').innerHTML=h;
- let r='';for(const [,bn,ps] of C.blocks){for(const p of ps){r+=C.pfull?`${C.pfull[p]||p}\n`:`${bn} – ${p} ნაწილი\n`;for(const c of CATS)r+=`${CN[c]} — ${fmt(g(p,c).n)} მ²\n`;r+='\n'}}
- $('rep').textContent=r+'სულ ამ თვეში\n'+CATS.map(c=>`${CN[c]} — ${fmt(tot(c).n)} მ²`).join('\n');
+ let r='',ri=0;for(const [,bn,ps] of C.blocks){for(const p of ps){r+=C.pfull?`${++ri}. ${C.pfull[p]||p}\n`:`${bn} – ${p} ნაწილი\n`;for(const c of CATS){if(C.pfull&&!g(p,c).s)continue;r+=`${CN[c]} — ${fmt(g(p,c).n)} მ²\n`}r+='\n'}}
+ $('rep').textContent=C.pfull?r.trim():r+'სულ ამ თვეში\n'+CATS.map(c=>`${CN[c]} — ${fmt(tot(c).n)} მ²`).join('\n');
 }
 $('ptype').innerHTML=C.cats.map(([k,,n])=>`<button data-t="${k}" aria-pressed="${k===ptype}">${esc(n)}</button>`).join('');
 $('ptype').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;ptype=b.dataset.t;$('ptype').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));renderNums()});
