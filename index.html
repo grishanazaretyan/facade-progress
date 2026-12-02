@@ -51,7 +51,7 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 .sheetbg{fill:var(--sheet);stroke:var(--sep);stroke-width:.6}
 .bg{stroke:var(--bgl);stroke-width:.25;fill:none}
 .pb{fill:none;stroke:var(--bgl);stroke-width:.5;stroke-dasharray:3 2}
-.pl{font:600 18px -apple-system,sans-serif;fill:var(--mute)}
+.pl{font:600 var(--lfs,18px) -apple-system,sans-serif;fill:var(--mute)}
 .el{cursor:pointer}
 .ln .v{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.1;opacity:.3}
 .ln .h{fill:none;stroke:transparent;stroke-width:18px;vector-effect:non-scaling-stroke}
@@ -238,7 +238,7 @@ const ordS={poly:0,dash:1,line:2,win:3,niche:4};
  else html+=`<g class="el ln${sh==='dash'?' dash':''}" ${st} data-id="${e.id}"><polyline class="v" points="${pts}"/><polyline class="h" points="${pts}"/></g>`;
 });
 for(const p of PARTS){const l=C.labels&&C.labels[p];if(l)html+=`<text class="pl" x="${l[0]}" y="${l[1]}">${p}</text>`}
-svg.innerHTML=html; setVB();
+svg.innerHTML=html; setVB();if(C.lfs)svg.style.setProperty('--lfs',C.lfs+'px');
 const G={}; svg.querySelectorAll('.el').forEach(g=>G[g.dataset.id]=g);
 // ---- layers
 const conic='conic-gradient('+CATS.map((c,i)=>`${CC[c]} 0 ${Math.round((i+1)/CATS.length*100)}%`).join(',')+')';
