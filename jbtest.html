@@ -1,12 +1,10 @@
 <!doctype html><meta charset="utf-8"><pre id="o">running…</pre><script>
 (async()=>{const o=document.getElementById('o');const L=[];const log=t=>{L.push(t);o.textContent=L.join('\n')};
 const T=async(n,f)=>{try{await f()}catch(e){log(n+' ERR '+e)}};
-await T('gh',async()=>{const r=await fetch('https://api.github.com/zen');log('gh '+r.status)});
-await T('jb-get',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob/1');log('jb-get '+r.status)});
-await T('jb-post-plain',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',body:'{"a":1}',headers:{'Content-Type':'application/json'}});log('jb-post '+r.status+' loc='+r.headers.get('Location'))});
-await T('ec',async()=>{const r=await fetch('https://json.extendsclass.com/bin',{method:'POST',headers:{'Security-key':'testkey123','Private':'false'},body:'{"a":1}'});const t=await r.text();log('ec POST '+r.status+' '+t.slice(0,120));
- const id=JSON.parse(t).id;const p=await fetch('https://json.extendsclass.com/bin/'+id,{method:'PUT',headers:{'Security-key':'testkey123'},body:JSON.stringify({d:'x'.repeat(60000)})});log('ec PUT '+p.status+' '+(await p.text()).slice(0,80));
- const p2=await fetch('https://json.extendsclass.com/bin/'+id,{method:'PUT',headers:{'Security-key':'wrong'},body:'{"b":2}'});log('ec PUT wrongkey '+p2.status);
- const g=await fetch('https://json.extendsclass.com/bin/'+id,{cache:'no-store'});log('ec GET '+g.status+' len '+(await g.text()).length)});
+const id='fp-'+crypto.randomUUID();
+await T('jb-post-simple',async()=>{const r=await fetch('https://jsonblob.com/api/jsonBlob',{method:'POST',body:'{"a":1}'});log('jb-post-simple '+r.status+' loc='+r.headers.get('Location')+' '+(await r.text()).slice(0,60))});
+await T('textdb',async()=>{const big='x'.repeat(90000);const r=await fetch('https://textdb.dev/api/data/'+id,{method:'POST',body:big});log('textdb POST '+r.status+' '+(await r.text()).slice(0,60));
+ const g=await fetch('https://textdb.dev/api/data/'+id,{cache:'no-store'});log('textdb GET '+g.status+' len '+(await g.text()).length)});
+await T('kv',async()=>{const r=await fetch('https://keyvalue.immanuel.co/api/KeyVal/GetAppKey',{method:'POST'});log('kv '+r.status+' '+(await r.text()).slice(0,60))});
 log('DONE')})();
 </script>
